@@ -1,0 +1,131 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function me() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function isAdmin() {
+      return signedIn() && me().role == 'admin' && me().blocked != true;
+    }
+    function notBlocked() {
+      return signedIn() && me().blocked != true;
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.role in ['client', 'technician']
+        && request.resource.data.blocked == false
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 80;
+      allow update: if isAdmin() || (
+        signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.blocked == resource.data.blocked
+        && request.resource.data.createdAt == resource.data.createdAt
+      );
+      allow delete: if false;
+    }
+
+    match /technicians/{techId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.auth.uid == techId
+        && request.resource.data.verified == false
+        && request.resource.data.verificationStatus == 'pending'
+        && request.resource.data.totalEarnings == 0
+        && request.resource.data.commissionDue == 0;
+      allow update: if isAdmin() || (
+        signedIn()
+        && request.auth.uid == techId
+        && (
+          request.resource.data.verified == resource.data.verified
+          || request.resource.data.verified == false
+        )
+        && request.resource.data.verificationStatus in ['pending', resource.data.verificationStatus]
+        && request.resource.data.totalEarnings == resource.data.totalEarnings
+        && request.resource.data.commissionDue == resource.data.commissionDue
+        && request.resource.data.commissionRate == resource.data.commissionRate
+        && request.resource.data.rating == resource.data.rating
+        && request.resource.data.reviewCount == resource.data.reviewCount
+        && request.resource.data.premiumUntil == resource.data.premiumUntil
+        && request.resource.data.featuredUntil == resource.data.featuredUntil
+      );
+      allow delete: if false;
+    }
+
+    match /missions/{missionId} {
+      function mission() {
+        return resource.data;
+      }
+      allow read: if signedIn() && (
+        isAdmin()
+        || mission().clientId == request.auth.uid
+        || mission().technicianId == request.auth.uid
+        || (mission().status == 'pending' && me().role == 'technician')
+      );
+      allow create: if notBlocked()
+        && request.resource.data.clientId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.paymentStatus == 'unpaid'
+        && request.resource.data.paymentMethod == 'none'
+        && request.resource.data.commissionPaid == false
+        && request.resource.data.payoutStatus == 'none'
+        && request.resource.data.description is string
+        && request.resource.data.description.size() >= 8
+        && request.resource.data.description.size() <= 800
+        && request.resource.data.serviceType in ['electricite', 'plomberie', 'mecanique', 'climatisation', 'informatique', 'autres']
+        && request.resource.data.indicativePrice is int
+        && request.resource.data.indicativePrice >= 1000
+        && request.resource.data.indicativePrice <= 200000;
+      allow update: if isAdmin() || (
+        signedIn()
+        && resource.data.clientId == request.auth.uid
+        && request.resource.data.diff(resource.data).changedKeys().hasOnly(['photoUrl'])
+      );
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        function parent() {
+          return get(/databases/$(database)/documents/missions/$(missionId)).data;
+        }
+        function participant() {
+          return signedIn() && (
+            parent().clientId == request.auth.uid
+            || parent().technicianId == request.auth.uid
+            || isAdmin()
+          );
+        }
+        allow read: if participant();
+        allow create: if participant()
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000
+          && request.resource.data.type == 'text';
+        allow update, delete: if false;
+      }
+    }
+
+    match /payments/{paymentId} {
+      allow read: if signedIn() && (isAdmin() || resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+
+    match /settings/{docId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /stats/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+  }
+}

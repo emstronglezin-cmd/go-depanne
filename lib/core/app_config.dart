@@ -1,0 +1,29 @@
+/// Configuration produit. Les montants réellement encaissés sont recalculés
+/// côté Cloud Functions : ces constantes ne servent que d'affichage de repli.
+class AppConfig {
+  static const appName = 'Go Dépanne';
+  static const tagline = 'Un dépanneur vérifié, près de chez vous.';
+  static const supportEmail = 'support@godepanne.bf';
+  static const countryCode = 'BF';
+  static const currency = 'XOF';
+  static const phonePrefix = '+226';
+  static const defaultCity = 'Ouagadougou';
+  static const defaultLat = 12.3714277;
+  static const defaultLng = -1.5196603;
+  static const functionsRegion = 'europe-west1';
+  static const androidPackage = 'com.godepanne.app';
+  static const iosBundleId = 'com.godepanne.app';
+
+  static const commissionRate = 0.10;
+  static const premiumCommissionRate = 0.07;
+  static const premiumPrice = 5000;
+  static const boostPrice = 2000;
+  static const boostDays = 7;
+  static const premiumDays = 30;
+  static const minPayment = 100;
+  static const maxZoneKm = 80.0;
+  static const debtLimit = 15000;
+
+  static const playPremiumProduct = 'godepanne_premium_monthly';
+  static const playBoostProduct = 'godepanne_boost_7d';
+}

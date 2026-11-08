@@ -1,0 +1,58 @@
+name: go_depanne
+description: Go Dépanne — clients et dépanneurs au Burkina Faso.
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  provider: ^6.1.5
+  firebase_core: ^5.1.0
+  firebase_auth: ^7.0.1
+  cloud_firestore: ^7.1.0
+  firebase_storage: ^14.0.1
+  firebase_messaging: ^17.0.1
+  cloud_functions: ^7.0.1
+  google_maps_flutter: ^2.19.0
+  geolocator: ^14.1.2
+  geocoding: ^5.0.1
+  image_picker: ^1.2.4
+  url_launcher: ^6.3.3
+  cached_network_image: ^4.0.6
+  shared_preferences: ^2.5.6
+  intl: ^0.20.3
+  in_app_purchase: ^3.3.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/brand/logo.png
+  adaptive_icon_background: "#0F6E56"
+  adaptive_icon_foreground: assets/brand/logo.png
+  remove_alpha_ios: true
+  min_sdk_android: 23
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/brand/logo.png
+  fonts:
+    - family: Outfit
+      fonts:
+        - asset: assets/fonts/Outfit-Regular.ttf
+        - asset: assets/fonts/Outfit-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Outfit-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Outfit-Bold.ttf
+          weight: 700

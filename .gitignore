@@ -1,0 +1,39 @@
+# Flutter
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+coverage/
+*.iml
+.idea/
+.vscode/
+
+# Secrets and machine files
+android/local.properties
+android/key.properties
+android/app/google-services.json
+android/app/upload-keystore.jks
+*.jks
+*.keystore
+ios/Runner/GoogleService-Info.plist
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
+macos/Flutter/ephemeral/
+functions/node_modules/
+functions/.env
+functions/.env.*
+!functions/.env.example
+.env
+.env.*
+
+# Misc
+.DS_Store
+*.log
+unselected/
