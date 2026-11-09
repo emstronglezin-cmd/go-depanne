@@ -91,6 +91,10 @@ MAPS_API_KEY=votre_cle
 
 Restreignez la clé Android au paquet `com.godepanne.app` et la clé iOS au bundle identique.
 
+## APK automatique
+
+Chaque push sur `main` lance le workflow **APK**. Il analyse le code, lance les tests, construit `app-release.apk` et le dépose dans les artefacts du run. L’adresse est `https://github.com/emstronglezin-cmd/go-depanne/actions`.
+
 ## Lancer
 
 ```bash
