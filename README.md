@@ -4,6 +4,8 @@ Application Flutter de mise en relation entre clients et dépanneurs au Burkina 
 
 Le téléphone parle à Firebase. La clé SasPay ne quitte jamais Cloud Functions.
 
+Si l’APK affiche l’écran rouge `No Firebase App [DEFAULT]`, reconstruisez-le depuis cette version. Les services Firebase ne sont plus créés avant `Firebase.initializeApp()`. Sans configuration, l’application ouvre l’écran de branchement et le guide SasPay. Le détail du paiement est dans `PAIEMENT.md`.
+
 ## Rôles
 
 - Client : localisation, métiers, carte, profil, demande, chat, historique, avis, paiement.

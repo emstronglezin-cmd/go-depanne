@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
-import '../firebase_options.dart';
+import '../core/firebase_gate.dart';
 import '../models/app_user.dart';
 import '../services/auth_service.dart';
 import '../services/notification_service.dart';
@@ -12,7 +12,7 @@ class AuthProvider extends ChangeNotifier {
   AuthProvider({AuthService? auth, NotificationService? notifications})
       : _auth = auth ?? AuthService(),
         _notifications = notifications ?? NotificationService() {
-    if (!DefaultFirebaseOptions.isConfigured) {
+    if (!FirebaseGate.ready) {
       loading = false;
       return;
     }
@@ -31,7 +31,7 @@ class AuthProvider extends ChangeNotifier {
   String? error;
   String? pendingMissionId;
 
-  bool get firebaseReady => DefaultFirebaseOptions.isConfigured;
+  bool get firebaseReady => FirebaseGate.ready;
   bool get needsProfile =>
       firebaseReady && !loading && _signedIn && user == null;
   bool get _signedIn => _auth.current != null;
