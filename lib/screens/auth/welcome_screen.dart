@@ -36,10 +36,10 @@ class WelcomeScreen extends StatelessWidget {
               ),
               if (!FirebaseGate.ready) ...[
                 const SizedBox(height: 14),
-                GdCard(
+                const GdCard(
                   child: Text(
                     'Cette version fonctionne sur le téléphone. Comptes démo, mot de passe ${DemoAccess.password} : ${DemoAccess.clientEmail}, ${DemoAccess.technicianEmail}, ${DemoAccess.adminEmail}.',
-                    style: const TextStyle(height: 1.35),
+                    style: TextStyle(height: 1.35),
                   ),
                 ),
               ],
