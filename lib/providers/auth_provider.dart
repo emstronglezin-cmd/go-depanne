@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/firebase_gate.dart';
@@ -12,16 +11,12 @@ class AuthProvider extends ChangeNotifier {
   AuthProvider({AuthService? auth, NotificationService? notifications})
       : _auth = auth ?? AuthService(),
         _notifications = notifications ?? NotificationService() {
-    if (!FirebaseGate.ready) {
-      loading = false;
-      return;
-    }
-    _authSub = _auth.authState().listen(_onAuth);
+    _sessionSub = _auth.watchSession().listen(_onSession);
   }
 
   final AuthService _auth;
   final NotificationService _notifications;
-  StreamSubscription<User?>? _authSub;
+  StreamSubscription<String?>? _sessionSub;
   StreamSubscription<AppUser?>? _profileSub;
   StreamSubscription<String>? _tokenSub;
 
@@ -32,20 +27,19 @@ class AuthProvider extends ChangeNotifier {
   String? pendingMissionId;
 
   bool get firebaseReady => FirebaseGate.ready;
-  bool get needsProfile =>
-      firebaseReady && !loading && _signedIn && user == null;
-  bool get _signedIn => _auth.current != null;
+  bool get needsProfile => !loading && _signedIn && user == null;
+  bool get _signedIn => _auth.currentUid != null;
 
-  Future<void> _onAuth(User? firebaseUser) async {
+  Future<void> _onSession(String? uid) async {
     await _profileSub?.cancel();
     await _tokenSub?.cancel();
-    if (firebaseUser == null) {
+    if (uid == null) {
       user = null;
       loading = false;
       notifyListeners();
       return;
     }
-    _profileSub = _auth.profileStream(firebaseUser.uid).listen((profile) {
+    _profileSub = _auth.profileStream(uid).listen((profile) {
       user = profile;
       loading = false;
       notifyListeners();
@@ -54,8 +48,10 @@ class AuthProvider extends ChangeNotifier {
       loading = false;
       notifyListeners();
     });
-    unawaited(_bindNotifications(firebaseUser.uid));
-    unawaited(_auth.touch(firebaseUser.uid));
+    if (FirebaseGate.ready) {
+      unawaited(_bindNotifications(uid));
+      unawaited(_auth.touch(uid));
+    }
   }
 
   Future<void> _bindNotifications(String uid) async {
@@ -100,7 +96,7 @@ class AuthProvider extends ChangeNotifier {
 
   @override
   void dispose() {
-    _authSub?.cancel();
+    _sessionSub?.cancel();
     _profileSub?.cancel();
     _tokenSub?.cancel();
     super.dispose();

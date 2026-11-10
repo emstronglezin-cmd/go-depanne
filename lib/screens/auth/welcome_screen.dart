@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../core/app_config.dart';
+import '../../core/firebase_gate.dart';
 import '../../core/theme.dart';
+import '../../services/local_store.dart';
 import '../../widgets/ui.dart';
 import '../legal/legal_screen.dart';
 import 'login_screen.dart';
@@ -17,8 +19,7 @@ class WelcomeScreen extends StatelessWidget {
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 18, 24, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: ListView(
             children: [
               const BrandMark(size: 76),
               const SizedBox(height: 28),
@@ -33,7 +34,16 @@ class WelcomeScreen extends StatelessWidget {
                 style: TextStyle(
                     color: AppColors.muted, fontSize: 16, height: 1.45),
               ),
-              const Spacer(),
+              if (!FirebaseGate.ready) ...[
+                const SizedBox(height: 14),
+                GdCard(
+                  child: Text(
+                    'Cette version fonctionne sur le téléphone. Comptes démo, mot de passe ${DemoAccess.password} : ${DemoAccess.clientEmail}, ${DemoAccess.technicianEmail}, ${DemoAccess.adminEmail}.',
+                    style: const TextStyle(height: 1.35),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 22),
               const GdCard(
                 child: Row(
                   children: [

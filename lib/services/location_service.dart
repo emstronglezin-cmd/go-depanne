@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -18,6 +19,20 @@ class LocationFix {
 }
 
 class LocationService {
+  LocationSettings _settings() {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return AndroidSettings(
+        accuracy: LocationAccuracy.high,
+        forceLocationManager: true,
+        timeLimit: const Duration(seconds: 12),
+      );
+    }
+    return const LocationSettings(
+      accuracy: LocationAccuracy.high,
+      timeLimit: Duration(seconds: 12),
+    );
+  }
+
   Future<LocationFix> current() async {
     final enabled = await Geolocator.isLocationServiceEnabled();
     if (!enabled) {
@@ -34,10 +49,7 @@ class LocationService {
       );
     }
     final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        timeLimit: Duration(seconds: 12),
-      ),
+      locationSettings: _settings(),
     );
     String? address;
     String? city;

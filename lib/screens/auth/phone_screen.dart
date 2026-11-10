@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/firebase_gate.dart';
 import '../../core/theme.dart';
 import '../../services/auth_service.dart';
 import '../../widgets/ui.dart';
@@ -17,6 +18,7 @@ class _PhoneScreenState extends State<PhoneScreen> {
   final _phone = TextEditingController();
   final _code = TextEditingController();
   String? _verificationId;
+  String? _hint;
   bool _loading = false;
 
   @override
@@ -34,6 +36,7 @@ class _PhoneScreenState extends State<PhoneScreen> {
             if (!mounted) return;
             setState(() {
               _verificationId = id;
+              _hint = context.read<AuthService>().localSmsHint;
               _loading = false;
             });
           },
@@ -53,6 +56,11 @@ class _PhoneScreenState extends State<PhoneScreen> {
     if (id == null) return;
     setState(() => _loading = true);
     try {
+      if (!FirebaseGate.ready) {
+        await context.read<AuthService>().confirmPhoneCode(id, _code.text);
+        if (mounted) Navigator.pop(context);
+        return;
+      }
       final credential =
           context.read<AuthService>().credentialFromCode(id, _code.text);
       await _sign(credential);
@@ -104,6 +112,10 @@ class _PhoneScreenState extends State<PhoneScreen> {
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(labelText: 'Code reçu par SMS'),
             ),
+            if (_hint != null) ...[
+              const SizedBox(height: 8),
+              Text(_hint!, style: const TextStyle(height: 1.35)),
+            ],
           ],
           const SizedBox(height: 18),
           GdButton(

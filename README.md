@@ -93,7 +93,11 @@ Restreignez la clé Android au paquet `com.godepanne.app` et la clé iOS au bund
 
 ## APK automatique
 
-Chaque push sur `main` lance le workflow **APK**. Il analyse le code, lance les tests, construit `app-release.apk` et le dépose dans les artefacts du run. L’adresse est `https://github.com/emstronglezin-cmd/go-depanne/actions`.
+Chaque push sur `main` lance le workflow **APK**, puis publie les fichiers sur [les releases](https://github.com/emstronglezin-cmd/go-depanne/releases). Téléchargez `Go-Depanne.apk`, pas le zip des artefacts.
+
+Si le téléphone dit que le package n’est pas à jour, désinstallez l’ancienne Go Dépanne une fois, puis installez cette version. Le code de version est 20261110 et la signature ne change plus d’un build à l’autre.
+
+Sans Firebase, l’application s’ouvre quand même. Comptes de démonstration, mot de passe `Depanne2026` : `client@godepanne.app`, `depanneur@godepanne.app`, `admin@godepanne.app`.
 
 ## Lancer
 

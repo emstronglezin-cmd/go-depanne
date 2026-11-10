@@ -25,8 +25,11 @@ class MonetizationSettings {
   factory MonetizationSettings.fromDoc(
     DocumentSnapshot<Map<String, dynamic>>? doc,
   ) {
-    final data = doc?.data();
-    if (data == null) return const MonetizationSettings();
+    return MonetizationSettings.fromMap(doc?.data());
+  }
+
+  factory MonetizationSettings.fromMap(Map<String, dynamic>? data) {
+    if (data == null || data.isEmpty) return const MonetizationSettings();
     return MonetizationSettings(
       commissionRate: (data['commissionRate'] as num?)?.toDouble() ??
           AppConfig.commissionRate,

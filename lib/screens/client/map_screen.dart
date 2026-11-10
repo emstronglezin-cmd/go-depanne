@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/app_config.dart';
 import '../../core/geo.dart';
 import '../../core/theme.dart';
 import '../../models/technician_profile.dart';
 import '../../providers/location_provider.dart';
 import '../../services/technician_service.dart';
+import '../../widgets/ui.dart';
 import 'technician_profile_screen.dart';
 
 class NearbyMapScreen extends StatelessWidget {
@@ -27,6 +29,43 @@ class NearbyMapScreen extends StatelessWidget {
             if (serviceId == null) return true;
             return t.services.contains(serviceId);
           }).toList();
+          if (!AppConfig.hasMapsKey) {
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              children: [
+                const Text(
+                  'Liste des dépanneurs proches. La carte Google s’affichera quand une clé Maps sera dans le build. Ça évite le message « services Google Play pas à jour ».',
+                  style: TextStyle(color: AppColors.muted, height: 1.4),
+                ),
+                const SizedBox(height: 12),
+                if (techs.isEmpty)
+                  const GdCard(
+                    child: Text('Aucun dépanneur disponible pour le moment.'),
+                  )
+                else
+                  for (final tech in techs)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: TechnicianCard(
+                        profile: tech,
+                        distanceKm: distanceKm(
+                          location.lat,
+                          location.lng,
+                          tech.lat!,
+                          tech.lng!,
+                        ),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                TechnicianProfileScreen(technicianId: tech.id),
+                          ),
+                        ),
+                      ),
+                    ),
+              ],
+            );
+          }
           final markers = <Marker>{
             Marker(
               markerId: const MarkerId('me'),
@@ -83,7 +122,7 @@ class NearbyMapScreen extends StatelessWidget {
                     padding: const EdgeInsets.all(12),
                     child: Text(
                       techs.isEmpty
-                          ? 'Aucun dépanneur localisé pour l’instant. La carte a besoin d’une clé Google Maps pour s’afficher.'
+                          ? 'Aucun dépanneur localisé pour l’instant.'
                           : '${techs.length} dépanneur${techs.length > 1 ? 's' : ''} sur la carte. Touchez un repère pour le profil.',
                       style: const TextStyle(height: 1.35),
                     ),

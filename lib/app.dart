@@ -9,7 +9,6 @@ import 'screens/auth/complete_profile_screen.dart';
 import 'screens/auth/welcome_screen.dart';
 import 'screens/client/client_shell.dart';
 import 'screens/mission/mission_detail_screen.dart';
-import 'screens/setup/setup_screen.dart';
 import 'screens/technician/technician_shell.dart';
 import 'services/notification_service.dart';
 
@@ -61,7 +60,6 @@ class _Gate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    if (!auth.firebaseReady) return const SetupScreen();
     if (auth.loading) {
       return const Scaffold(
         body: Center(child: CircularProgressIndicator(color: AppColors.forest)),

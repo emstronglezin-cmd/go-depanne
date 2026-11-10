@@ -10,14 +10,14 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
   actions: write
 
 jobs:
   apk:
     name: Analyse, tests et APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v4
@@ -44,9 +44,26 @@ jobs:
       - name: Tests
         run: flutter test
 
-      - name: Licences Android
+      - name: Signature et licences Android
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: |
           set -euo pipefail
+          if [ -z "${KEYSTORE_B64}" ] || [ -z "${STORE_PASS}" ] || [ -z "${KEY_PASS}" ]; then
+            echo "Secret de signature manquant. Le build ne doit pas signer avec une clé jetable."
+            exit 1
+          fi
+          echo "${KEYSTORE_B64}" | base64 -d > android/app/upload-keystore.jks
+          cat > android/key.properties << EOF
+          storePassword=${STORE_PASS}
+          keyPassword=${KEY_PASS}
+          keyAlias=upload
+          storeFile=upload-keystore.jks
+          EOF
+          printf 'MAPS_API_KEY=%s\n' "${MAPS_API_KEY}" >> android/local.properties
           flutter doctor -v
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           if [ -d "$SDK" ]; then
@@ -57,13 +74,46 @@ jobs:
             fi
           fi
 
-      - name: Construire l'APK release
-        run: flutter build apk --release
+      - name: Construire les APK
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+        run: |
+          set -euo pipefail
+          flutter build apk --release \
+            --target-platform android-arm,android-arm64 \
+            --dart-define=MAPS_API_KEY="${MAPS_API_KEY}"
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/Go-Depanne.apk
+          flutter build apk --release --split-per-abi \
+            --target-platform android-arm,android-arm64 \
+            --dart-define=MAPS_API_KEY="${MAPS_API_KEY}"
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk dist/Go-Depanne-32bits.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/Go-Depanne-64bits.apk
+          ls -lh dist
 
       - name: Déposer l'APK
         uses: actions/upload-artifact@v4
         with:
           name: go-depanne-release
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: dist/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publier la release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-v1.2.0-${{ github.run_number }}
+          name: Go Dépanne 1.2.0
+          fail_on_unmatched_files: true
+          body: |
+            Installez **Go-Depanne.apk** (pas le fichier zip des artefacts).
+
+            Si le téléphone dit que le package n’est pas à jour, désinstallez l’ancienne Go Dépanne, puis installez celle-ci. L’ancienne signature ne peut pas être mise à jour.
+
+            Téléphone récent : Go-Depanne-64bits.apk. Téléphone ancien 32 bits : Go-Depanne-32bits.apk.
+
+            versionCode 20261110. Signature stable, schémas v1+v2+v3.
+          files: |
+            dist/Go-Depanne.apk
+            dist/Go-Depanne-32bits.apk
+            dist/Go-Depanne-64bits.apk

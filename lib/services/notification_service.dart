@@ -1,27 +1,44 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 
-class NotificationService {
-  NotificationService({FirebaseMessaging? messaging})
-      : _messaging = messaging ?? FirebaseMessaging.instance;
+import '../core/firebase_gate.dart';
 
-  final FirebaseMessaging _messaging;
+class NotificationService {
+  NotificationService({FirebaseMessaging? messaging}) : _messaging = messaging;
+
+  final FirebaseMessaging? _messaging;
+
+  FirebaseMessaging get _live => _messaging ?? FirebaseMessaging.instance;
 
   Future<void> requestPermission() async {
-    await _messaging.requestPermission(alert: true, badge: true, sound: true);
+    if (!FirebaseGate.ready) return;
+    await _live.requestPermission(alert: true, badge: true, sound: true);
   }
 
   // getToken reste la valeur acceptée par admin.messaging().send({ token }).
-  Future<String?> token() =>
-      // ignore: deprecated_member_use
-      _messaging.getToken();
+  Future<String?> token() {
+    if (!FirebaseGate.ready) return Future<String?>.value();
+    // ignore: deprecated_member_use
+    return _live.getToken();
+  }
 
-  Stream<String> tokenRefresh() =>
-      // ignore: deprecated_member_use
-      _messaging.onTokenRefresh;
+  Stream<String> tokenRefresh() {
+    if (!FirebaseGate.ready) return const Stream.empty();
+    // ignore: deprecated_member_use
+    return _live.onTokenRefresh;
+  }
 
-  Stream<RemoteMessage> foreground() => FirebaseMessaging.onMessage;
+  Stream<RemoteMessage> foreground() {
+    if (!FirebaseGate.ready) return const Stream.empty();
+    return FirebaseMessaging.onMessage;
+  }
 
-  Stream<RemoteMessage> opened() => FirebaseMessaging.onMessageOpenedApp;
+  Stream<RemoteMessage> opened() {
+    if (!FirebaseGate.ready) return const Stream.empty();
+    return FirebaseMessaging.onMessageOpenedApp;
+  }
 
-  Future<RemoteMessage?> initial() => _messaging.getInitialMessage();
+  Future<RemoteMessage?> initial() {
+    if (!FirebaseGate.ready) return Future<RemoteMessage?>.value();
+    return _live.getInitialMessage();
+  }
 }

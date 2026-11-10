@@ -2,28 +2,45 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../core/app_exception.dart';
+import '../core/firebase_gate.dart';
 import '../core/formatters.dart';
 import '../models/app_user.dart';
+import 'local_store.dart';
 
 class AuthService {
   AuthService({FirebaseAuth? auth, FirebaseFirestore? firestore})
-      : _auth = auth ?? FirebaseAuth.instance,
-        _db = firestore ?? FirebaseFirestore.instance;
+      : _authOverride = auth,
+        _dbOverride = firestore;
 
-  final FirebaseAuth _auth;
-  final FirebaseFirestore _db;
+  final FirebaseAuth? _authOverride;
+  final FirebaseFirestore? _dbOverride;
 
-  Stream<User?> authState() => _auth.authStateChanges();
+  bool get _local => !FirebaseGate.ready;
 
-  User? get current => _auth.currentUser;
+  FirebaseAuth get _auth => _authOverride ?? FirebaseAuth.instance;
+
+  FirebaseFirestore get _db => _dbOverride ?? FirebaseFirestore.instance;
+
+  /// Identifiant de session, sans lire Firebase tant qu’il n’est pas prêt.
+  Stream<String?> watchSession() {
+    if (_local) return LocalStore.instance.watchSession();
+    return _auth.authStateChanges().map((user) => user?.uid);
+  }
+
+  String? get currentUid =>
+      _local ? LocalStore.instance.sessionUid : _auth.currentUser?.uid;
+
+  String? get localSmsHint => _local ? LocalStore.instance.lastSmsHint : null;
 
   Future<AppUser?> loadProfile(String uid) async {
+    if (_local) return LocalStore.instance.profile(uid);
     final doc = await _db.collection('users').doc(uid).get();
     if (!doc.exists) return null;
     return AppUser.fromDoc(doc);
   }
 
   Stream<AppUser?> profileStream(String uid) {
+    if (_local) return LocalStore.instance.watchProfile(uid);
     return _db.collection('users').doc(uid).snapshots().map((doc) {
       if (!doc.exists) return null;
       return AppUser.fromDoc(doc);
@@ -31,6 +48,10 @@ class AuthService {
   }
 
   Future<void> signInEmail(String email, String password) async {
+    if (_local) {
+      await LocalStore.instance.signInEmail(email, password);
+      return;
+    }
     try {
       await _auth.signInWithEmailAndPassword(
         email: email.trim(),
@@ -41,7 +62,7 @@ class AuthService {
     }
   }
 
-  Future<UserCredential> registerEmail({
+  Future<void> registerEmail({
     required String name,
     required String email,
     required String password,
@@ -52,6 +73,20 @@ class AuthService {
     required int indicativePrice,
     required String bio,
   }) async {
+    if (_local) {
+      await LocalStore.instance.registerEmail(
+        name: name,
+        email: email,
+        password: password,
+        phone: phone,
+        role: role,
+        city: city,
+        services: services,
+        indicativePrice: indicativePrice,
+        bio: bio,
+      );
+      return;
+    }
     try {
       final cred = await _auth.createUserWithEmailAndPassword(
         email: email.trim(),
@@ -69,7 +104,6 @@ class AuthService {
         indicativePrice: indicativePrice,
         bio: bio,
       );
-      return cred;
     } on FirebaseAuthException catch (e) {
       throw AppException(_authMessage(e));
     }
@@ -84,6 +118,18 @@ class AuthService {
     required int indicativePrice,
     required String bio,
   }) async {
+    if (_local) {
+      await LocalStore.instance.completeProfile(
+        name: name,
+        phone: phone,
+        role: role,
+        city: city,
+        services: services,
+        indicativePrice: indicativePrice,
+        bio: bio,
+      );
+      return;
+    }
     final user = _auth.currentUser;
     if (user == null) throw AppException('Session expirée.');
     await user.updateDisplayName(name.trim());
@@ -146,6 +192,10 @@ class AuthService {
   }
 
   Future<void> sendReset(String email) async {
+    if (_local) {
+      await LocalStore.instance.sendReset(email);
+      return;
+    }
     try {
       await _auth.sendPasswordResetEmail(email: email.trim());
     } on FirebaseAuthException catch (e) {
@@ -159,6 +209,15 @@ class AuthService {
     required void Function(AppException error) onError,
     required void Function(PhoneAuthCredential credential) onAutoVerified,
   }) async {
+    if (_local) {
+      try {
+        final id = await LocalStore.instance.startPhone(phone);
+        onCodeSent(id);
+      } on AppException catch (e) {
+        onError(e);
+      }
+      return;
+    }
     await _auth.verifyPhoneNumber(
       phoneNumber: normalizeBfPhone(phone),
       timeout: const Duration(seconds: 60),
@@ -167,6 +226,10 @@ class AuthService {
       codeSent: (verificationId, _) => onCodeSent(verificationId),
       codeAutoRetrievalTimeout: (_) {},
     );
+  }
+
+  Future<void> confirmPhoneCode(String verificationId, String sms) {
+    return LocalStore.instance.confirmPhone(verificationId, sms);
   }
 
   Future<void> signInWithCredential(PhoneAuthCredential credential) async {
@@ -184,21 +247,27 @@ class AuthService {
     );
   }
 
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() {
+    if (_local) return LocalStore.instance.signOut();
+    return _auth.signOut();
+  }
 
   Future<void> touch(String uid) {
+    if (_local) return LocalStore.instance.touch(uid);
     return _db.collection('users').doc(uid).set({
       'lastSeen': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }
 
   Future<void> saveToken(String uid, String token) {
+    if (_local) return Future<void>.value();
     return _db.collection('users').doc(uid).set({
       'fcmToken': token,
     }, SetOptions(merge: true));
   }
 
   Future<void> updatePhoto(String uid, String url) {
+    if (_local) return LocalStore.instance.updatePhoto(uid, url);
     return _db.collection('users').doc(uid).set({
       'photoUrl': url,
     }, SetOptions(merge: true));
@@ -206,6 +275,7 @@ class AuthService {
 
   Future<void> updateLocation(
       String uid, double lat, double lng, String? city) {
+    if (_local) return LocalStore.instance.updateLocation(uid, lat, lng, city);
     return _db.collection('users').doc(uid).set({
       'location': GeoPoint(lat, lng),
       if (city != null && city.isNotEmpty) 'city': city,

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -83,10 +85,13 @@ class ValidationScreen extends StatelessWidget {
     try {
       final url = await context.read<StorageService>().downloadUrl(path);
       if (!context.mounted) return;
+      final image = url.startsWith('http')
+          ? Image.network(url)
+          : Image.file(File(url.replaceFirst('file://', '')));
       showDialog<void>(
         context: context,
         builder: (context) => Dialog(
-          child: InteractiveViewer(child: Image.network(url)),
+          child: InteractiveViewer(child: image),
         ),
       );
     } catch (e) {

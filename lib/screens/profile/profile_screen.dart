@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/app_config.dart';
 import '../../core/catalog.dart';
+import '../../core/firebase_gate.dart';
 import '../../core/formatters.dart';
 import '../../core/theme.dart';
 import '../../providers/auth_provider.dart';
@@ -12,6 +13,7 @@ import '../../services/storage_service.dart';
 import '../../services/technician_service.dart';
 import '../../widgets/ui.dart';
 import '../legal/legal_screen.dart';
+import '../setup/setup_screen.dart';
 import '../technician/documents_screen.dart';
 import '../technician/zone_screen.dart';
 
@@ -110,6 +112,17 @@ class ProfileScreen extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 8),
+          if (!FirebaseGate.ready)
+            _Tile(
+              icon: Icons.cloud_off_outlined,
+              label: 'Brancher Firebase et SasPay',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => SetupScreen(failure: FirebaseGate.failure),
+                ),
+              ),
+            ),
           _Tile(
             icon: Icons.policy_outlined,
             label: 'Confidentialité et conditions',

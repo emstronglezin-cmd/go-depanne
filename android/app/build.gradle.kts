@@ -29,6 +29,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    packaging {
+        jniLibs {
+            // Compresse les bibliothèques natives. Sans ça, plusieurs téléphones
+            // (Tecno, Infinix, Itel) refusent l’APK : package invalide ou pas à jour.
+            useLegacyPackaging = true
+        }
+    }
+
     defaultConfig {
         applicationId = "com.godepanne.app"
         minSdk = flutter.minSdkVersion
@@ -41,7 +49,17 @@ android {
     }
 
     signingConfigs {
+        getByName("debug") {
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
         create("release") {
+            // v1 est requis par d’anciens installateurs de fichiers, même si v2 existe.
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+            enableV4Signing = false
             if (keystorePropertiesFile.exists()) {
                 keyAlias = keystoreProperties["keyAlias"] as String
                 keyPassword = keystoreProperties["keyPassword"] as String

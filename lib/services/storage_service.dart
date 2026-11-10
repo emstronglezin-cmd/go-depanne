@@ -4,14 +4,17 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../core/app_exception.dart';
+import '../core/firebase_gate.dart';
 
 class StorageService {
   StorageService({FirebaseStorage? storage, ImagePicker? picker})
-      : _storage = storage ?? FirebaseStorage.instance,
+      : _storageOverride = storage,
         _picker = picker ?? ImagePicker();
 
-  final FirebaseStorage _storage;
+  final FirebaseStorage? _storageOverride;
   final ImagePicker _picker;
+
+  FirebaseStorage get _storage => _storageOverride ?? FirebaseStorage.instance;
 
   Future<XFile?> pickImage({bool camera = false}) {
     return _picker.pickImage(
@@ -22,24 +25,30 @@ class StorageService {
   }
 
   Future<String> uploadAvatar(String uid, XFile file) async {
+    if (!FirebaseGate.ready) return file.path;
     final ref = _storage.ref('avatars/$uid.jpg');
     await _put(ref, file);
     return ref.getDownloadURL();
   }
 
   Future<String> uploadIssuePhoto(String missionId, XFile file) async {
+    if (!FirebaseGate.ready) return file.path;
     final ref = _storage.ref('missions/$missionId/issue.jpg');
     await _put(ref, file);
     return ref.getDownloadURL();
   }
 
   Future<String> uploadIdentity(String uid, XFile file) async {
+    if (!FirebaseGate.ready) return file.path;
     final ref = _storage.ref('kyc/$uid/identity.jpg');
     await _put(ref, file);
     return ref.fullPath;
   }
 
   Future<String> downloadUrl(String path) {
+    if (!FirebaseGate.ready || path.startsWith('/') || path.startsWith('file:')) {
+      return Future<String>.value(path);
+    }
     return _storage.ref(path).getDownloadURL();
   }
 

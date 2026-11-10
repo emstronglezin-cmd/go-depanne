@@ -26,4 +26,9 @@ class AppConfig {
 
   static const playPremiumProduct = 'godepanne_premium_monthly';
   static const playBoostProduct = 'godepanne_boost_7d';
+
+  /// Vide tant que le build n’a pas reçu --dart-define=MAPS_API_KEY=...
+  /// Sans clé, l’application affiche la liste : pas de dialogue Google Play.
+  static const mapsApiKey = String.fromEnvironment('MAPS_API_KEY');
+  static bool get hasMapsKey => mapsApiKey.isNotEmpty;
 }

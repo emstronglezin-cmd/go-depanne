@@ -37,3 +37,4 @@ functions/.env.*
 .DS_Store
 *.log
 unselected/
+android/app/keystore.pass
