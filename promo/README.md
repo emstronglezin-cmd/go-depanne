@@ -6,7 +6,11 @@
 - `Go-Depanne-Affiche.jpg` — visuel de couverture au même format.
 - `go-depanne-pub-safari.mp4` — version allégée 720 × 1280, H.264 Main + AAC, optimisée pour Safari.
 - `go-depanne-pub.zip` — archive contenant la version Safari et l’affiche, pour faciliter le téléchargement sur iPhone et Mac.
+- `go-depanne-voix-off.mp4` — à la racine du dépôt : version légère avec narration française, musique stéréo et ducking automatique.
+- `VOIX-OFF.md` — script et minutage de la narration.
+- `PROMPT-MOTION-DESIGN.md` — prompt réutilisable pour produire d’autres publicités sans les problèmes de livraison rencontrés.
 - `render_video.py` — source reproductible des pages, animations et de la bande-son originale.
+- `add_voiceover.py` — mixage de la narration avec les séquences conservées dans `voiceover/`.
 
 ## Contenu
 
