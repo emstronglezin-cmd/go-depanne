@@ -256,8 +256,10 @@ class LocalStore {
   }
 
   Future<void> mergeTechnician(String uid, Map<String, dynamic> patch) async {
-    final current = _tech(uid) ?? <String, dynamic>{};
-    current.addAll(patch);
+    final current = Map<String, dynamic>.from(_tech(uid) ?? const <String, dynamic>{});
+    for (final entry in patch.entries) {
+      current[entry.key] = entry.value;
+    }
     current['updatedAt'] = DateTime.now().toIso8601String();
     _techs()[uid] = current;
     _emit();
