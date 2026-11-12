@@ -16,10 +16,10 @@ class WelcomeScreen extends StatelessWidget {
       backgroundColor: AppColors.forestDeep,
       body: Column(
         children: [
-          SafeArea(
+          const SafeArea(
             bottom: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
+              padding: EdgeInsets.fromLTRB(24, 28, 24, 28),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
