@@ -68,12 +68,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Créer un compte')),
+      backgroundColor: AppColors.sand,
+      appBar: AppBar(
+        title: const Text('Créer un compte'),
+        backgroundColor: AppColors.sand,
+      ),
       body: Form(
         key: _form,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
           children: [
+            const Text(
+              'Votre compte, vos missions.',
+              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, height: 1.1),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Client ou dépanneur, les informations demandées sont les vôtres.',
+              style: TextStyle(color: AppColors.muted, height: 1.4),
+            ),
+            const SizedBox(height: 18),
             const Text(
               'Vous êtes…',
               style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),

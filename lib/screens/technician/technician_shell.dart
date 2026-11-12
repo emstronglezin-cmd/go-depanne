@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/location_provider.dart';
+import '../chat/inbox_screen.dart';
 import '../client/missions_tab.dart';
 import '../profile/profile_screen.dart';
 import 'dashboard_screen.dart';
@@ -35,6 +36,7 @@ class _TechnicianShellState extends State<TechnicianShell> {
         index: _index,
         children: const [
           TechnicianDashboard(),
+          InboxScreen(technician: true),
           MissionsTab(technician: true),
           EarningsScreen(),
           ProfileScreen(),
@@ -50,6 +52,10 @@ class _TechnicianShellState extends State<TechnicianShell> {
               icon: Icon(Icons.dashboard_outlined),
               selectedIcon: Icon(Icons.dashboard_rounded),
               label: 'Accueil'),
+          NavigationDestination(
+              icon: Icon(Icons.forum_outlined),
+              selectedIcon: Icon(Icons.forum_rounded),
+              label: 'Messages'),
           NavigationDestination(
               icon: Icon(Icons.handyman_outlined),
               selectedIcon: Icon(Icons.handyman),

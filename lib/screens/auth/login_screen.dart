@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
-import '../../providers/auth_provider.dart';
 import '../../services/auth_service.dart';
 import '../../widgets/ui.dart';
 import 'forgot_password_screen.dart';
+import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -32,9 +32,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_form.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
-      await context
-          .read<AuthService>()
-          .signInEmail(_email.text, _password.text);
+      await context.read<AuthService>().signInEmail(_email.text, _password.text);
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) showAppSnack(context, '$e', error: true);
@@ -46,63 +44,120 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+      backgroundColor: AppColors.forestDeep,
+      body: Column(
         children: [
-          const Text('Bon retour.',
-              style: TextStyle(fontSize: 32, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          const Text('Connectez-vous pour suivre vos demandes.',
-              style: TextStyle(color: AppColors.muted)),
-          const SizedBox(height: 24),
-          Form(
-            key: _form,
-            child: Column(
-              children: [
-                TextFormField(
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  autofillHints: const [AutofillHints.email],
-                  decoration: const InputDecoration(labelText: 'E-mail'),
-                  validator: (v) =>
-                      v != null && v.contains('@') ? null : 'E-mail invalide',
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _password,
-                  obscureText: _obscure,
-                  autofillHints: const [AutofillHints.password],
-                  decoration: InputDecoration(
-                    labelText: 'Mot de passe',
-                    suffixIcon: IconButton(
-                      onPressed: () => setState(() => _obscure = !_obscure),
-                      icon: Icon(_obscure
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined),
+          SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 24, 18),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                  ),
+                  const SizedBox(width: 4),
+                  const Text(
+                    'Connexion',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  validator: (v) =>
-                      (v ?? '').length >= 8 ? null : '8 caractères minimum',
-                ),
-              ],
-            ),
-          ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()),
+                ],
               ),
-              child: const Text('Mot de passe oublié'),
             ),
           ),
-          const SizedBox(height: 8),
-          GdButton(
-              label: 'Se connecter', loading: _loading, onPressed: _submit),
-          if (context.watch<AuthProvider>().error != null)
-            const SizedBox(height: 8),
+          Expanded(
+            child: Container(
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                color: AppColors.sand,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+              ),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
+                children: [
+                  const Text(
+                    'Bon retour.',
+                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Retrouvez vos demandes, vos messages et vos dépanneurs.',
+                    style: TextStyle(color: AppColors.muted, height: 1.4),
+                  ),
+                  const SizedBox(height: 22),
+                  Form(
+                    key: _form,
+                    child: Column(
+                      children: [
+                        TextFormField(
+                          controller: _email,
+                          keyboardType: TextInputType.emailAddress,
+                          autofillHints: const [AutofillHints.email],
+                          textInputAction: TextInputAction.next,
+                          decoration: const InputDecoration(
+                            labelText: 'E-mail',
+                            prefixIcon: Icon(Icons.mail_outline),
+                          ),
+                          validator: (v) =>
+                              v != null && v.contains('@') ? null : 'E-mail invalide',
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _password,
+                          obscureText: _obscure,
+                          autofillHints: const [AutofillHints.password],
+                          onFieldSubmitted: (_) => _submit(),
+                          decoration: InputDecoration(
+                            labelText: 'Mot de passe',
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              onPressed: () => setState(() => _obscure = !_obscure),
+                              icon: Icon(_obscure
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined),
+                            ),
+                          ),
+                          validator: (v) =>
+                              (v ?? '').length >= 8 ? null : '8 caractères minimum',
+                        ),
+                      ],
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()),
+                      ),
+                      child: const Text('Mot de passe oublié'),
+                    ),
+                  ),
+                  GdButton(
+                    label: 'Se connecter',
+                    icon: Icons.arrow_forward_rounded,
+                    loading: _loading,
+                    onPressed: _submit,
+                  ),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: TextButton(
+                      onPressed: () => Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                      ),
+                      child: const Text('Pas encore de compte ? Créer le mien'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );

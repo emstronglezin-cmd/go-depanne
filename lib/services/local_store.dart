@@ -15,32 +15,21 @@ import '../models/mission.dart';
 import '../models/monetization_settings.dart';
 import '../models/technician_profile.dart';
 
-/// Comptes de démonstration, uniquement quand Firebase n’est pas branché.
-class DemoAccess {
-  static const password = 'Depanne2026';
-  static const clientEmail = 'client@godepanne.app';
-  static const technicianEmail = 'depanneur@godepanne.app';
-  static const adminEmail = 'admin@godepanne.app';
-}
-
-/// Données sur le téléphone. L’APK reste utilisable sans Firebase ni Play Services.
+/// Données créées par de vrais comptes. Aucun profil fictif n’est injecté.
 class LocalStore {
   LocalStore._();
 
   static final LocalStore instance = LocalStore._();
 
-  static const _dbKey = 'godepanne.local.v1';
-  static const _sessionKey = 'godepanne.local.session';
+  static const _dbKey = 'godepanne.local.v2';
+  static const _sessionKey = 'godepanne.local.session.v2';
 
   final _dataBus = StreamController<int>.broadcast();
   final _sessionBus = StreamController<String?>.broadcast();
-  final _phoneCodes = <String, String>{};
-
   Map<String, dynamic> _root = {};
   SharedPreferences? _prefs;
   bool _ready = false;
   String? sessionUid;
-  String? lastSmsHint;
 
   Future<void> load() async {
     if (_ready) return;
@@ -55,7 +44,7 @@ class LocalStore {
     } catch (_) {
       _root = {};
     }
-    if (_root['seeded'] != true) _seed();
+    if (_root['ready'] != true) _initEmpty();
     _ready = true;
   }
 
@@ -187,47 +176,6 @@ class LocalStore {
     if (_account(email) == null) {
       throw AppException('Aucun compte avec cet e-mail sur ce téléphone.');
     }
-  }
-
-  Future<String> startPhone(String phone) async {
-    await load();
-    if (!isBfPhone(phone)) {
-      throw AppException(
-        'Numéro invalide. Utilisez un numéro burkinabè, ex. 70 12 34 56.',
-      );
-    }
-    final id = _id('sms');
-    final code = (100000 + Random().nextInt(900000)).toString();
-    _phoneCodes[id] = '${normalizeBfPhone(phone)}|$code';
-    lastSmsHint =
-        'Mode téléphone : aucun SMS n’est envoyé. Code à saisir : $code';
-    return id;
-  }
-
-  Future<void> confirmPhone(String verificationId, String sms) async {
-    await load();
-    final stored = _phoneCodes[verificationId];
-    if (stored == null) throw AppException('Le code a expiré. Demandez-en un nouveau.');
-    final parts = stored.split('|');
-    if (parts.length != 2 || parts[1] != sms.trim()) {
-      throw AppException('Code SMS incorrect.');
-    }
-    final phone = parts[0];
-    var uid = _uidForPhone(phone);
-    uid ??= _id('user');
-    if (_user(uid) == null) {
-      _writeUser(
-        uid,
-        name: 'Client',
-        phone: phone,
-        role: 'client',
-        city: AppConfig.defaultCity,
-      );
-    }
-    _phones()[phone] = {'uid': uid};
-    _phoneCodes.remove(verificationId);
-    _emit();
-    await _setSession(uid);
   }
 
   Future<void> signOut() async {
@@ -703,19 +651,14 @@ class LocalStore {
   }
 
   Map<String, dynamic> _claimAdmin(String uid, Map<String, dynamic> user) {
-    final email = '${user['email'] ?? ''}'.toLowerCase();
-    if (email != DemoAccess.adminEmail) {
-      throw AppException('Cet e-mail n’est pas autorisé à devenir administrateur.');
-    }
-    user['role'] = 'admin';
-    _emit();
-    return {'ok': true};
+    throw AppException(
+      'Le rôle administrateur de ${user['email'] ?? uid} est accordé uniquement par le serveur.',
+    );
   }
 
-  void _seed() {
-    final now = DateTime.now().toIso8601String();
+  void _initEmpty() {
     _root = {
-      'seeded': true,
+      'ready': true,
       'users': {},
       'technicians': {},
       'missions': {},
@@ -732,139 +675,6 @@ class LocalStore {
         'debtLimit': AppConfig.debtLimit,
         'allowInAppDigitalSaspay': false,
       },
-    };
-    _writeUser(
-      'demo-client',
-      name: 'Awa Sawadogo',
-      email: DemoAccess.clientEmail,
-      phone: '+22670112233',
-      role: 'client',
-      city: 'Ouagadougou',
-      createdAt: now,
-    );
-    _putAccount(DemoAccess.clientEmail, 'demo-client', DemoAccess.password);
-    _writeUser(
-      'demo-tech',
-      name: 'Issa Ouédraogo',
-      email: DemoAccess.technicianEmail,
-      phone: '+22676001122',
-      role: 'technician',
-      city: 'Ouagadougou',
-      createdAt: now,
-    );
-    _putAccount(DemoAccess.technicianEmail, 'demo-tech', DemoAccess.password);
-    _writeTechnician(
-      'demo-tech',
-      name: 'Issa Ouédraogo',
-      services: const ['electricite'],
-      bio: 'Tableaux, disjoncteurs et prises à Ouagadougou.',
-      city: 'Ouagadougou',
-      indicativePrice: 5000,
-      verified: true,
-      available: true,
-      lat: 12.368,
-      lng: -1.527,
-      rating: 4.8,
-      reviewCount: 26,
-      zoneRadiusKm: 25,
-    );
-    _writeUser(
-      'demo-admin',
-      name: 'Équipe Go Dépanne',
-      email: DemoAccess.adminEmail,
-      phone: '+22670000001',
-      role: 'admin',
-      city: 'Ouagadougou',
-      createdAt: now,
-    );
-    _putAccount(DemoAccess.adminEmail, 'demo-admin', DemoAccess.password);
-    const extras = <Map<String, Object>>[
-      {
-        'id': 'tech-plomb',
-        'name': 'Mariam Kaboré',
-        'service': 'plomberie',
-        'bio': 'Fuites et chauffe-eau, secteur Gounghin.',
-        'price': 6000,
-        'lat': 12.379,
-        'lng': -1.512,
-        'rating': 4.6,
-      },
-      {
-        'id': 'tech-meca',
-        'name': 'Salif Compaoré',
-        'service': 'mecanique',
-        'bio': 'Dépannage auto et moto, pièces courantes.',
-        'price': 8000,
-        'lat': 12.355,
-        'lng': -1.505,
-        'rating': 4.4,
-      },
-      {
-        'id': 'tech-clim',
-        'name': 'Fatou Traoré',
-        'service': 'climatisation',
-        'bio': 'Recharge et pannes de climatiseurs.',
-        'price': 7500,
-        'lat': 12.39,
-        'lng': -1.54,
-        'rating': 4.9,
-      },
-      {
-        'id': 'tech-info',
-        'name': 'Jean-Baptiste Zongo',
-        'service': 'informatique',
-        'bio': 'PC, téléphones et réseau domestique.',
-        'price': 5000,
-        'lat': 12.364,
-        'lng': -1.498,
-        'rating': 4.7,
-      },
-    ];
-    for (final item in extras) {
-      final id = item['id'] as String;
-      _writeUser(
-        id,
-        name: item['name'] as String,
-        phone: '+22670000000',
-        role: 'technician',
-        city: 'Ouagadougou',
-        createdAt: now,
-      );
-      _writeTechnician(
-        id,
-        name: item['name'] as String,
-        services: [item['service'] as String],
-        bio: item['bio'] as String,
-        city: 'Ouagadougou',
-        indicativePrice: item['price'] as int,
-        verified: true,
-        available: true,
-        lat: item['lat'] as double,
-        lng: item['lng'] as double,
-        rating: item['rating'] as double,
-        reviewCount: 12,
-        zoneRadiusKm: 20,
-      );
-    }
-    _missions()['demo-mission'] = {
-      'clientId': 'demo-client',
-      'clientName': 'Awa Sawadogo',
-      'clientPhone': '+22670112233',
-      'serviceType': 'electricite',
-      'description': 'Le disjoncteur saute dès qu’on allume le salon.',
-      'address': 'Gounghin, Ouagadougou',
-      'city': 'Ouagadougou',
-      'lat': 12.3714,
-      'lng': -1.5197,
-      'indicativePrice': 5000,
-      'status': 'pending',
-      'paymentStatus': 'unpaid',
-      'paymentMethod': 'none',
-      'commissionAmount': 0,
-      'commissionPaid': false,
-      'payoutStatus': 'none',
-      'createdAt': now,
-      'updatedAt': now,
     };
     _emit();
   }
@@ -973,18 +783,11 @@ class LocalStore {
     };
   }
 
-  String? _uidForPhone(String phone) {
-    final raw = _phones()[phone];
-    if (raw is! Map) return null;
-    return _asMap(raw)['uid'] as String?;
-  }
-
   Map<String, dynamic> _users() => _bucket('users');
   Map<String, dynamic> _techs() => _bucket('technicians');
   Map<String, dynamic> _missions() => _bucket('missions');
   Map<String, dynamic> _messages() => _bucket('messages');
   Map<String, dynamic> _accounts() => _bucket('accounts');
-  Map<String, dynamic> _phones() => _bucket('phones');
 
   Map<String, dynamic>? _user(String uid) {
     final raw = _users()[uid];

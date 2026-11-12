@@ -30,8 +30,6 @@ class AuthService {
   String? get currentUid =>
       _local ? LocalStore.instance.sessionUid : _auth.currentUser?.uid;
 
-  String? get localSmsHint => _local ? LocalStore.instance.lastSmsHint : null;
-
   Future<AppUser?> loadProfile(String uid) async {
     if (_local) return LocalStore.instance.profile(uid);
     final doc = await _db.collection('users').doc(uid).get();
@@ -210,12 +208,9 @@ class AuthService {
     required void Function(PhoneAuthCredential credential) onAutoVerified,
   }) async {
     if (_local) {
-      try {
-        final id = await LocalStore.instance.startPhone(phone);
-        onCodeSent(id);
-      } on AppException catch (e) {
-        onError(e);
-      }
+      onError(AppException(
+        'La connexion par SMS nécessite Firebase. Créez un compte avec votre e-mail.',
+      ));
       return;
     }
     await _auth.verifyPhoneNumber(
@@ -226,10 +221,6 @@ class AuthService {
       codeSent: (verificationId, _) => onCodeSent(verificationId),
       codeAutoRetrievalTimeout: (_) {},
     );
-  }
-
-  Future<void> confirmPhoneCode(String verificationId, String sms) {
-    return LocalStore.instance.confirmPhone(verificationId, sms);
   }
 
   Future<void> signInWithCredential(PhoneAuthCredential credential) async {

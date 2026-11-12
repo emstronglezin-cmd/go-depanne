@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/location_provider.dart';
+import '../chat/inbox_screen.dart';
 import '../profile/profile_screen.dart';
 import 'home_screen.dart';
 import 'map_screen.dart';
@@ -33,6 +34,7 @@ class _ClientShellState extends State<ClientShell> {
     final pages = const [
       HomeScreen(),
       NearbyMapScreen(),
+      InboxScreen(),
       MissionsTab(),
       ProfileScreen(),
     ];
@@ -52,6 +54,10 @@ class _ClientShellState extends State<ClientShell> {
               icon: Icon(Icons.map_outlined),
               selectedIcon: Icon(Icons.map_rounded),
               label: 'Carte'),
+          NavigationDestination(
+              icon: Icon(Icons.forum_outlined),
+              selectedIcon: Icon(Icons.forum_rounded),
+              label: 'Messages'),
           NavigationDestination(
               icon: Icon(Icons.receipt_long_outlined),
               selectedIcon: Icon(Icons.receipt_long),

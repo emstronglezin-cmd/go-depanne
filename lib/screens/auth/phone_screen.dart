@@ -18,7 +18,6 @@ class _PhoneScreenState extends State<PhoneScreen> {
   final _phone = TextEditingController();
   final _code = TextEditingController();
   String? _verificationId;
-  String? _hint;
   bool _loading = false;
 
   @override
@@ -36,7 +35,6 @@ class _PhoneScreenState extends State<PhoneScreen> {
             if (!mounted) return;
             setState(() {
               _verificationId = id;
-              _hint = context.read<AuthService>().localSmsHint;
               _loading = false;
             });
           },
@@ -56,11 +54,6 @@ class _PhoneScreenState extends State<PhoneScreen> {
     if (id == null) return;
     setState(() => _loading = true);
     try {
-      if (!FirebaseGate.ready) {
-        await context.read<AuthService>().confirmPhoneCode(id, _code.text);
-        if (mounted) Navigator.pop(context);
-        return;
-      }
       final credential =
           context.read<AuthService>().credentialFromCode(id, _code.text);
       await _sign(credential);
@@ -80,48 +73,92 @@ class _PhoneScreenState extends State<PhoneScreen> {
   Widget build(BuildContext context) {
     final sent = _verificationId != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Téléphone')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+      backgroundColor: AppColors.forestDeep,
+      body: Column(
         children: [
-          const Text(
-            'Un code SMS, puis c’est ouvert.',
-            style: TextStyle(
-                fontSize: 28, fontWeight: FontWeight.w700, height: 1.15),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Orange Money et Moov utilisent le même numéro. Ici, il sert seulement à vous identifier.',
-            style: TextStyle(color: AppColors.muted, height: 1.4),
-          ),
-          const SizedBox(height: 22),
-          TextField(
-            controller: _phone,
-            keyboardType: TextInputType.phone,
-            enabled: !sent,
-            decoration: const InputDecoration(
-              labelText: 'Numéro',
-              prefixText: '+226 ',
-              hintText: '70 12 34 56',
+          SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 24, 18),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                  ),
+                  const SizedBox(width: 4),
+                  const Text(
+                    'Téléphone',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          if (sent) ...[
-            const SizedBox(height: 12),
-            TextField(
-              controller: _code,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Code reçu par SMS'),
+          Expanded(
+            child: Container(
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                color: AppColors.sand,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+              ),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
+                children: [
+                  const Text(
+                    'Un code SMS, puis c’est ouvert.',
+                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, height: 1.15),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    FirebaseGate.ready
+                        ? 'Le code est envoyé par Firebase sur votre numéro burkinabè.'
+                        : 'La vérification SMS s’active avec Firebase. En attendant, créez un compte avec votre e-mail.',
+                    style: const TextStyle(color: AppColors.muted, height: 1.4),
+                  ),
+                  const SizedBox(height: 22),
+                  if (FirebaseGate.ready) ...[
+                    TextField(
+                      controller: _phone,
+                      keyboardType: TextInputType.phone,
+                      enabled: !sent,
+                      decoration: const InputDecoration(
+                        labelText: 'Numéro',
+                        prefixIcon: Icon(Icons.phone_outlined),
+                        prefixText: '+226 ',
+                        hintText: '70 12 34 56',
+                      ),
+                    ),
+                    if (sent) ...[
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _code,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Code reçu par SMS',
+                          prefixIcon: Icon(Icons.sms_outlined),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 18),
+                    GdButton(
+                      label: sent ? 'Valider le code' : 'Recevoir le code',
+                      loading: _loading,
+                      onPressed: sent ? _confirm : _send,
+                    ),
+                  ] else
+                    GdButton(
+                      label: 'Retour',
+                      secondary: true,
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                ],
+              ),
             ),
-            if (_hint != null) ...[
-              const SizedBox(height: 8),
-              Text(_hint!, style: const TextStyle(height: 1.35)),
-            ],
-          ],
-          const SizedBox(height: 18),
-          GdButton(
-            label: sent ? 'Valider le code' : 'Recevoir le code',
-            loading: _loading,
-            onPressed: sent ? _confirm : _send,
           ),
         ],
       ),

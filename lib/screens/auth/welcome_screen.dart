@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/app_config.dart';
-import '../../core/firebase_gate.dart';
 import '../../core/theme.dart';
-import '../../services/local_store.dart';
 import '../../widgets/ui.dart';
 import '../legal/legal_screen.dart';
 import 'login_screen.dart';
@@ -16,91 +13,140 @@ class WelcomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 18, 24, 20),
-          child: ListView(
-            children: [
-              const BrandMark(size: 76),
-              const SizedBox(height: 28),
-              const Text(
-                'Le bon dépanneur,\nsans tourner en rond.',
-                style: TextStyle(
-                    fontSize: 34, height: 1.05, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Électricité, plomberie, mécanique, clim ou informatique. À Ouagadougou et dans les villes du Burkina, en quelques minutes.',
-                style: TextStyle(
-                    color: AppColors.muted, fontSize: 16, height: 1.45),
-              ),
-              if (!FirebaseGate.ready) ...[
-                const SizedBox(height: 14),
-                const GdCard(
-                  child: Text(
-                    'Cette version fonctionne sur le téléphone. Comptes démo, mot de passe ${DemoAccess.password} : ${DemoAccess.clientEmail}, ${DemoAccess.technicianEmail}, ${DemoAccess.adminEmail}.',
-                    style: TextStyle(height: 1.35),
+      backgroundColor: AppColors.forestDeep,
+      body: Column(
+        children: [
+          SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const BrandMark(size: 72),
+                  const SizedBox(height: 22),
+                  const Text(
+                    'Go Dépanne',
+                    style: TextStyle(
+                      color: AppColors.gold,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.4,
+                    ),
                   ),
-                ),
-              ],
-              const SizedBox(height: 22),
-              const GdCard(
-                child: Row(
-                  children: [
-                    Icon(Icons.verified_user_outlined, color: AppColors.forest),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Les dépanneurs sont validés par l’équipe avant de recevoir des missions.',
-                        style: TextStyle(height: 1.35),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Un dépanneur vérifié,\nprès de chez vous.',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 34,
+                      height: 1.05,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Électricité, plomberie, mécanique, climatisation ou informatique. À Ouagadougou et dans les villes du Burkina.',
+                    style: TextStyle(color: Colors.white70, height: 1.4, fontSize: 16),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            child: Container(
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                color: AppColors.sand,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+              ),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+                children: [
+                  const _TrustRow(),
+                  const SizedBox(height: 22),
+                  GdButton(
+                    label: 'Créer un compte',
+                    icon: Icons.person_add_alt_1_rounded,
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  GdButton(
+                    label: 'J’ai déjà un compte',
+                    icon: Icons.login_rounded,
+                    secondary: true,
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Center(
+                    child: TextButton(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const PhoneScreen()),
+                      ),
+                      child: const Text('Continuer avec le téléphone'),
+                    ),
+                  ),
+                  Center(
+                    child: TextButton(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const LegalScreen()),
+                      ),
+                      child: const Text(
+                        'Confidentialité et conditions',
+                        style: TextStyle(color: AppColors.muted, fontSize: 13),
                       ),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 18),
-              GdButton(
-                label: 'Créer un compte',
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const RegisterScreen()),
-                ),
-              ),
-              const SizedBox(height: 10),
-              GdButton(
-                label: 'J’ai déjà un compte',
-                secondary: true,
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Center(
-                child: TextButton(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const PhoneScreen()),
                   ),
-                  child: const Text('Continuer avec le téléphone'),
-                ),
+                ],
               ),
-              Center(
-                child: TextButton(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const LegalScreen()),
-                  ),
-                  child: const Text(
-                    'Confidentialité · ${AppConfig.supportEmail}',
-                    style: TextStyle(color: AppColors.muted, fontSize: 12),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
+    );
+  }
+}
+
+class _TrustRow extends StatelessWidget {
+  const _TrustRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Row(
+      children: [
+        Expanded(child: _Trust(icon: Icons.verified_outlined, label: 'Profils vérifiés')),
+        Expanded(child: _Trust(icon: Icons.near_me_outlined, label: 'Autour de vous')),
+        Expanded(child: _Trust(icon: Icons.chat_bubble_outline, label: 'Chat direct')),
+      ],
+    );
+  }
+}
+
+class _Trust extends StatelessWidget {
+  const _Trust({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Icon(icon, color: AppColors.forest),
+        const SizedBox(height: 6),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.25),
+        ),
+      ],
     );
   }
 }

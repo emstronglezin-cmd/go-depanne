@@ -34,7 +34,7 @@ class NearbyMapScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [
                 const Text(
-                  'Liste des dépanneurs proches. La carte Google s’affichera quand une clé Maps sera dans le build. Ça évite le message « services Google Play pas à jour ».',
+                  'Dépanneurs disponibles autour de vous. La carte s’affiche dès que la clé Google Maps est configurée.',
                   style: TextStyle(color: AppColors.muted, height: 1.4),
                 ),
                 const SizedBox(height: 12),
