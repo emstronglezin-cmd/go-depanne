@@ -23,9 +23,9 @@ class WelcomeScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const BrandMark(size: 72),
-                  const SizedBox(height: 22),
-                  const Text(
+                  BrandMark(size: 72),
+                  SizedBox(height: 22),
+                  Text(
                     'Go Dépanne',
                     style: TextStyle(
                       color: AppColors.gold,
@@ -33,8 +33,8 @@ class WelcomeScreen extends StatelessWidget {
                       letterSpacing: 0.4,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  const Text(
+                  SizedBox(height: 8),
+                  Text(
                     'Un dépanneur vérifié,\nprès de chez vous.',
                     style: TextStyle(
                       color: Colors.white,
@@ -43,8 +43,8 @@ class WelcomeScreen extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  const Text(
+                  SizedBox(height: 12),
+                  Text(
                     'Électricité, plomberie, mécanique, climatisation ou informatique. À Ouagadougou et dans les villes du Burkina.',
                     style: TextStyle(color: Colors.white70, height: 1.4, fontSize: 16),
                   ),
