@@ -1,54 +1,30 @@
-# Intégrer SasPay dans Go Dépanne
+# Paiement SasPay — Go Dépanne
 
-L’écran rouge `No Firebase App [DEFAULT]` n’est pas un refus de SasPay. L’APK appelait Firebase avant `Firebase.initializeApp()`. Ce démarrage est corrigé : sans configuration, l’application ouvre l’écran de branchement au lieu de planter.
+L’application ne parle jamais directement à SasPay. Elle appelle les fonctions Supabase. Le montant est calculé sur le serveur à partir de la mission ou des réglages. Un retour de page n’est pas une preuve de paiement.
 
-Le paiement réel ne peut pas vivre dans l’APK. La clé `sk_test_` ou `sk_live_` reste dans Cloud Functions.
+## Secrets
 
-## Parcours
+Dans le tableau Supabase du projet `ymrrjhxzuvjpgnjebnnm`, Edge Functions, Secrets :
 
-1. Le téléphone appelle la fonction `createPayment`. Il n’envoie pas le prix.
-2. La fonction lit la mission dans Firestore et calcule le montant.
-3. Elle appelle SasPay :
-   - page hébergée : `POST https://api.saspay.me/api/v1/checkout-sessions/`
-   - poussé sur le numéro : `POST https://api.saspay.me/api/v1/payments/softpay/`
-4. Le client confirme Orange Money ou Moov.
-5. Le téléphone appelle `verifyPayment`, qui interroge `GET /payments/{id}/verify/`.
-6. Le webhook `saspayWebhook` fait la même vérification si l’application est fermée.
-7. La mission n’est marquée payée que si le statut est `SUCCESS` et que le montant correspond.
+- `SASPAY_API_KEY` : clé secrète du marchand, `sk_live_...` ou `sk_test_...`. C’est le seul secret marchand exigé par l’API, en-tête `Authorization: Bearer`. Jamais dans l’APK.
+- `SASPAY_WEBHOOK_SECRET` : secret HMAC. La fonction vérifie `X-Webhook-Signature` sur `horodatage.corps`, en-tête `X-Webhook-Timestamp`.
+- `SASPAY_BASE_URL` : optionnel. Défaut documenté `https://api.saspay.me/api/v1`.
 
-Orange Money Burkina peut exiger un code OTP avant le push. La page SasPay le gère. En softpay, l’écran Paiement envoie le champ `otp` si le réseau le demande (`GET /pricing/my-rates/`).
+Aucune autre variable SasPay n’est lue. `Idempotency-Key` est généré par le serveur pour Softpay. Ce n’est pas un secret. Le checkout hébergé ne le prend pas en charge : un second appel crée une autre session, donc le serveur refuse un second paiement ouvert pour la même mission.
 
-## Commandes
+Sans `SASPAY_API_KEY`, les fonctions répondent 412. Elles ne marquent jamais un paiement réussi.
 
-```bash
-firebase login
-firebase use VOTRE_PROJET
-firebase functions:secrets:set SASPAY_API_KEY
-firebase functions:secrets:set SASPAY_WEBHOOK_SECRET
-```
+## Webhook
 
-`functions/.env`, non versionné :
+URL : `https://ymrrjhxzuvjpgnjebnnm.supabase.co/functions/v1/saspay-webhook`
 
-```
-ADMIN_EMAILS=vous@exemple.com
-```
+La vérification JWT Supabase est désactivée sur cette fonction, parce que SasPay n’envoie pas de jeton Supabase. Une signature absente, fausse ou plus vieille que 5 minutes est refusée. Un événement `transaction.success` est ensuite revérifié par `GET /payments/{id}/verify/` avant d’être enregistré. Le montant confirmé doit être au moins égal au montant calculé par le serveur.
 
-```bash
-firebase deploy --only functions,firestore,storage
-flutterfire configure
-flutter build apk --release
-```
+## Test réel
 
-Webhook à créer dans le tableau de bord SasPay, pas par l’API :
-
-`https://europe-west1-VOTRE_PROJET.cloudfunctions.net/saspayWebhook`
-
-Événement : `transaction.success`. Secret : la même valeur que `SASPAY_WEBHOOK_SECRET`.
-
-La clé doit avoir le scope payin, le pays BF et la devise XOF. Testez avec `sk_test_` avant `sk_live_`.
-
-## Ce qu’il ne faut pas faire
-
-- Ne pas coller la clé SasPay dans `lib/`, `android/`, ou un fichier suivi par Git.
-- Ne pas considérer l’ouverture de `checkout_url` comme une preuve de paiement.
-- Ne pas laisser le téléphone écrire `paymentStatus: paid` dans Firestore. Les règles l’interdisent. Seules les fonctions le font, après vérification.
+1. Ajoutez `SASPAY_API_KEY` et `SASPAY_WEBHOOK_SECRET`. Aucune modification de l’application n’est nécessaire.
+2. Terminez une mission réelle.
+3. Lancez le paiement dans l’application. Le réseau vient de SasPay, pas d’une liste inventée.
+4. Payez sur ce réseau.
+5. L’application appelle `verify-saspay-payment`. Le statut payé n’apparaît qu’après `SUCCESS` et un montant suffisant.
+6. Si Orange Money Burkina Faso demande un OTP, l’application appelle `confirm-saspay-otp`. Ce n’est pas encore une preuve : il faut ensuite vérifier le statut.

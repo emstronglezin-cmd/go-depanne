@@ -410,7 +410,7 @@ class LocalStore {
       case 'createPayment':
       case 'verifyPayment':
         throw AppException(
-          'Le paiement mobile passe par Cloud Functions et la clé SasPay, jamais par l’APK. Utilisez « Le client a payé en espèces ».',
+          'Le paiement mobile passe par Supabase et la clé SasPay, jamais par l’APK. Utilisez « Le client a payé en espèces ».',
         );
       case 'respondToMission':
         return _respond(uid, user, data);
@@ -429,7 +429,7 @@ class LocalStore {
       case 'claimAdmin':
         return _claimAdmin(uid, user);
       default:
-        throw AppException('Opération indisponible sans Firebase : $name.');
+        throw AppException('Opération indisponible sans Supabase : $name.');
     }
   }
 

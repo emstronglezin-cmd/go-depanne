@@ -1,44 +1,66 @@
-import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../core/firebase_gate.dart';
+import '../core/backend_gate.dart';
+import '../models/app_notice.dart';
 
 class NotificationService {
-  NotificationService({FirebaseMessaging? messaging}) : _messaging = messaging;
+  SupabaseClient get _db => Supabase.instance.client;
 
-  final FirebaseMessaging? _messaging;
+  Future<void> requestPermission() async {}
 
-  FirebaseMessaging get _live => _messaging ?? FirebaseMessaging.instance;
+  Future<String?> token() async => null;
 
-  Future<void> requestPermission() async {
-    if (!FirebaseGate.ready) return;
-    await _live.requestPermission(alert: true, badge: true, sound: true);
+  Stream<String> tokenRefresh() => const Stream.empty();
+
+  /// Enregistre un jeton réel d'appareil. N'invente rien : sans jeton, aucun enregistrement.
+  Future<void> saveDeviceToken({
+    required String token,
+    required String platform,
+  }) async {
+    if (!BackendGate.ready || token.length < 20) return;
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return;
+    if (platform != 'android' && platform != 'ios') return;
+    await _db.from('device_tokens').upsert({
+      'user_id': uid,
+      'token': token,
+      'platform': platform,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }, onConflict: 'token');
   }
 
-  // getToken reste la valeur acceptée par admin.messaging().send({ token }).
-  Future<String?> token() {
-    if (!FirebaseGate.ready) return Future<String?>.value();
-    // ignore: deprecated_member_use
-    return _live.getToken();
+  Future<void> removeDeviceToken(String token) async {
+    if (!BackendGate.ready || token.isEmpty) return;
+    await _db.from('device_tokens').delete().eq('token', token);
   }
 
-  Stream<String> tokenRefresh() {
-    if (!FirebaseGate.ready) return const Stream.empty();
-    // ignore: deprecated_member_use
-    return _live.onTokenRefresh;
-  }
-
-  Stream<RemoteMessage> foreground() {
-    if (!FirebaseGate.ready) return const Stream.empty();
-    return FirebaseMessaging.onMessage;
-  }
-
-  Stream<RemoteMessage> opened() {
-    if (!FirebaseGate.ready) return const Stream.empty();
-    return FirebaseMessaging.onMessageOpenedApp;
-  }
-
-  Future<RemoteMessage?> initial() {
-    if (!FirebaseGate.ready) return Future<RemoteMessage?>.value();
-    return _live.getInitialMessage();
+  Stream<AppNotice> incoming() {
+    if (!BackendGate.ready) return const Stream.empty();
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return const Stream.empty();
+    final seen = <String>{};
+    var first = true;
+    return _db.from('notifications').stream(primaryKey: ['id']).eq('user_id', uid).expand((rows) {
+      if (first) {
+        first = false;
+        for (final row in rows) {
+          final id = row['id'];
+          if (id is String) seen.add(id);
+        }
+        return const <AppNotice>[];
+      }
+      final fresh = <AppNotice>[];
+      for (final row in rows) {
+        final id = row['id'];
+        if (id is! String || !seen.add(id)) continue;
+        final mission = row['mission_id'];
+        fresh.add(AppNotice(
+          title: row['title'] as String? ?? 'Go Dépanne',
+          body: row['body'] as String? ?? '',
+          missionId: mission is String && mission.isNotEmpty ? mission : null,
+        ));
+      }
+      return fresh;
+    });
   }
 }

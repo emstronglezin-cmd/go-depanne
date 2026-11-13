@@ -2,9 +2,9 @@
 
 Application Flutter de mise en relation entre clients et dépanneurs au Burkina Faso. Électricité, plomberie, mécanique, climatisation, informatique et autres interventions.
 
-Le téléphone parle à Firebase. La clé SasPay ne quitte jamais Cloud Functions.
+Le téléphone parle à Supabase. La clé SasPay ne quitte jamais les fonctions Edge.
 
-Si l’APK affiche l’écran rouge `No Firebase App [DEFAULT]`, reconstruisez-le depuis cette version. Les services Firebase ne sont plus créés avant `Firebase.initializeApp()`. Sans configuration, l’application ouvre l’écran de branchement et le guide SasPay. Le détail du paiement est dans `PAIEMENT.md`.
+Sans réseau, l’application ouvre l’écran de branchement. Les comptes, la carte et le chat passent par Supabase. Le détail du paiement est dans `PAIEMENT.md`.
 
 ## Rôles
 
@@ -25,7 +25,7 @@ Commission par défaut : 10 %. Premium : 7 %. Les montants sont recalculés dans
 ## Prérequis
 
 - Flutter stable 3.24 ou plus récent. Le projet vise le SDK actuel.
-- Un projet Firebase avec Auth (e-mail et téléphone), Firestore, Storage, Messaging, Functions.
+- Un projet Supabase avec Auth (e-mail et téléphone), Firestore, Storage, Messaging, Functions.
 - Un compte marchand SasPay, clé `sk_test_` puis `sk_live_`, scope payin, Burkina Faso / XOF.
 - Une clé Google Maps Android et iOS.
 - JDK 17 pour le bundle Android.
@@ -41,29 +41,14 @@ iOS : descriptions de confidentialité, chiffrement non exempté déclaré, supp
 ```bash
 flutter pub get
 dart run flutter_launcher_icons
-flutterfire configure
 ```
 
-`flutterfire configure` remplace `lib/firebase_options.dart`, `android/app/google-services.json` et `ios/Runner/GoogleService-Info.plist`. Tant que la clé commence par `REPLACE`, l’application ouvre l’écran de configuration et n’appelle pas Firebase.
+L’application se connecte déjà au projet Supabase `ymrrjhxzuvjpgnjebnnm`. L’URL et la clé publique sont dans `lib/core/supabase_config.dart`. Aucun secret n’est compilé dans l’APK.
 
-Copiez `.firebaserc.example` vers `.firebaserc` et mettez l’identifiant du projet.
+Secrets SasPay, dans le tableau Supabase, jamais dans Git :
 
-```bash
-firebase deploy --only firestore,storage,functions
-```
-
-Secrets, jamais dans Git :
-
-```bash
-firebase functions:secrets:set SASPAY_API_KEY
-firebase functions:secrets:set SASPAY_WEBHOOK_SECRET
-```
-
-Dans `functions/.env`, non versionné :
-
-```
-ADMIN_EMAILS=vous@exemple.com
-```
+- `SASPAY_API_KEY`
+- `SASPAY_WEBHOOK_SECRET`
 
 Le premier administrateur se connecte, puis appelle la fonction `claimAdmin`. Son e-mail doit être dans `ADMIN_EMAILS`.
 
@@ -134,10 +119,10 @@ Ouvrez `ios/Runner.xcworkspace`, réglez l’équipe de signature, les capacité
 
 ```
 lib/screens    écrans client, dépanneur, admin
-lib/services   Firebase et appel des fonctions
+lib/services   Supabase et appel des fonctions
 lib/providers  session et position
 functions/     SasPay, missions, notifications
-firebase/      règles et index
+supabase/     schéma, règles et fonctions
 ```
 
 ## Sécurité

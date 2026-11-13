@@ -1,8 +1,6 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/firebase_gate.dart';
 import '../../core/theme.dart';
 import '../../services/auth_service.dart';
 import '../../widgets/ui.dart';
@@ -19,6 +17,18 @@ class _PhoneScreenState extends State<PhoneScreen> {
   final _code = TextEditingController();
   String? _verificationId;
   bool _loading = false;
+  bool _phoneEnabled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPhoneFlag();
+  }
+
+  Future<void> _loadPhoneFlag() async {
+    final enabled = await context.read<AuthService>().phoneAuthEnabled();
+    if (mounted) setState(() => _phoneEnabled = enabled);
+  }
 
   @override
   void dispose() {
@@ -43,30 +53,24 @@ class _PhoneScreenState extends State<PhoneScreen> {
             setState(() => _loading = false);
             showAppSnack(context, error.message, error: true);
           },
-          onAutoVerified: (credential) async {
-            await _sign(credential);
-          },
         );
   }
 
   Future<void> _confirm() async {
-    final id = _verificationId;
-    if (id == null) return;
+    final phone = _verificationId;
+    if (phone == null) return;
     setState(() => _loading = true);
     try {
-      final credential =
-          context.read<AuthService>().credentialFromCode(id, _code.text);
-      await _sign(credential);
+      await context.read<AuthService>().confirmPhoneCode(
+            phone: phone,
+            sms: _code.text,
+          );
+      if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) showAppSnack(context, '$e', error: true);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
-  }
-
-  Future<void> _sign(PhoneAuthCredential credential) async {
-    await context.read<AuthService>().signInWithCredential(credential);
-    if (mounted) Navigator.pop(context);
   }
 
   @override
@@ -115,13 +119,13 @@ class _PhoneScreenState extends State<PhoneScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    FirebaseGate.ready
-                        ? 'Le code est envoyé par Firebase sur votre numéro burkinabè.'
-                        : 'La vérification SMS s’active avec Firebase. En attendant, créez un compte avec votre e-mail.',
+                    _phoneEnabled
+                        ? 'Le code est envoyé par SMS sur votre numéro burkinabè.'
+                        : 'La vérification SMS n’est pas encore activée. En attendant, créez un compte avec votre e-mail.',
                     style: const TextStyle(color: AppColors.muted, height: 1.4),
                   ),
                   const SizedBox(height: 22),
-                  if (FirebaseGate.ready) ...[
+                  if (_phoneEnabled) ...[
                     TextField(
                       controller: _phone,
                       keyboardType: TextInputType.phone,

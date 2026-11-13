@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/app_config.dart';
 import '../../core/catalog.dart';
-import '../../core/firebase_gate.dart';
+import '../../core/backend_gate.dart';
 import '../../core/formatters.dart';
 import '../../core/theme.dart';
 import '../../providers/auth_provider.dart';
@@ -112,14 +112,14 @@ class ProfileScreen extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 8),
-          if (!FirebaseGate.ready)
+          if (!BackendGate.ready)
             _Tile(
               icon: Icons.cloud_off_outlined,
-              label: 'Brancher Firebase et SasPay',
+              label: 'Brancher Supabase et SasPay',
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => SetupScreen(failure: FirebaseGate.failure),
+                  builder: (_) => SetupScreen(failure: BackendGate.failure),
                 ),
               ),
             ),

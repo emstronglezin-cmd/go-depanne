@@ -1,58 +1,62 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../core/firebase_gate.dart';
+import '../core/backend_gate.dart';
 import '../models/app_user.dart';
 import '../models/mission.dart';
 import '../models/monetization_settings.dart';
 import 'local_store.dart';
 
 class AdminService {
-  AdminService({FirebaseFirestore? firestore}) : _dbOverride = firestore;
+  bool get _local => !BackendGate.ready;
 
-  final FirebaseFirestore? _dbOverride;
-
-  bool get _local => !FirebaseGate.ready;
-
-  FirebaseFirestore get _db => _dbOverride ?? FirebaseFirestore.instance;
+  SupabaseClient get _db => Supabase.instance.client;
 
   Stream<List<AppUser>> watchUsers() {
     if (_local) return LocalStore.instance.watch(LocalStore.instance.users);
-    return _db
-        .collection('users')
-        .orderBy('createdAt', descending: true)
-        .limit(150)
-        .snapshots()
-        .map((s) => s.docs.map(AppUser.fromDoc).toList());
+    return _db.from('profiles').stream(primaryKey: ['id']).map((rows) {
+      final list = rows.map((row) => AppUser.fromRow(Map<String, dynamic>.from(row))).toList();
+      list.sort((a, b) => (b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+          .compareTo(a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0)));
+      if (list.length > 150) return list.sublist(0, 150);
+      return list;
+    });
   }
 
   Stream<List<Mission>> watchMissions() {
     if (_local) return LocalStore.instance.watch(LocalStore.instance.missions);
-    return _db
-        .collection('missions')
-        .orderBy('createdAt', descending: true)
-        .limit(80)
-        .snapshots()
-        .map((s) => s.docs.map(Mission.fromDoc).toList());
+    return _db.from('missions').stream(primaryKey: ['id']).map((rows) {
+      final list = rows.map((row) => Mission.fromRow(Map<String, dynamic>.from(row))).toList();
+      list.sort((a, b) => (b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+          .compareTo(a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0)));
+      if (list.length > 80) return list.sublist(0, 80);
+      return list;
+    });
   }
 
   Stream<MonetizationSettings> watchSettings() {
     if (_local) return LocalStore.instance.watch(LocalStore.instance.settings);
-    return _db
-        .collection('settings')
-        .doc('monetization')
-        .snapshots()
-        .map(MonetizationSettings.fromDoc);
+    return _db.from('settings').stream(primaryKey: ['id']).eq('id', 'monetization').map((rows) {
+      if (rows.isEmpty) return const MonetizationSettings();
+      return MonetizationSettings.fromRow(Map<String, dynamic>.from(rows.first));
+    });
   }
 
   Stream<Map<String, dynamic>> watchStats() {
     if (_local) return LocalStore.instance.watch(LocalStore.instance.stats);
-    return _db.collection('stats').doc('global').snapshots().map((doc) {
-      return doc.data() ?? {};
+    return _db.from('stats').stream(primaryKey: ['id']).eq('id', 'global').map((rows) {
+      if (rows.isEmpty) return <String, dynamic>{};
+      final row = Map<String, dynamic>.from(rows.first);
+      return {
+        'missionsCount': row['missions_count'] ?? 0,
+        'usersCount': row['users_count'] ?? 0,
+        'revenueXof': row['revenue_xof'] ?? 0,
+        'activeTechnicians': row['active_technicians'] ?? 0,
+      };
     });
   }
 
   Future<void> saveSettings(MonetizationSettings settings) {
     if (_local) return LocalStore.instance.saveSettings(settings);
-    return _db.collection('settings').doc('monetization').set(settings.toMap());
+    return _db.from('settings').update(settings.toMap()).eq('id', 'monetization');
   }
 }

@@ -38,3 +38,7 @@ functions/.env.*
 *.log
 unselected/
 android/app/keystore.pass
+
+# Supabase
+supabase/.temp/
+supabase/.branches/

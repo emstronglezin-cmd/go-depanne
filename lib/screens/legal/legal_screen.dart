@@ -31,7 +31,7 @@ class LegalScreen extends StatelessWidget {
           _Block(
             title: 'Qui y accède',
             body:
-                'Firebase (Google) héberge l’authentification, la base et les fichiers. SasPay traite le Mobile Money lorsque vous lancez un paiement. L’administration Go Dépanne voit les dossiers et peut bloquer un compte frauduleux. Un client ne voit le numéro du dépanneur qu’après acceptation, et inversement.',
+                'Supabase héberge l’authentification, la base et les fichiers. SasPay traite le Mobile Money lorsque vous lancez un paiement. L’administration Go Dépanne voit les dossiers et peut bloquer un compte frauduleux. Un client ne voit le numéro du dépanneur qu’après acceptation, et inversement.',
           ),
           _Block(
             title: 'Durée et suppression',

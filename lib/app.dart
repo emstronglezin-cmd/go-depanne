@@ -1,8 +1,9 @@
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'core/backend_gate.dart';
 import 'core/theme.dart';
+import 'models/app_notice.dart';
 import 'providers/auth_provider.dart';
 import 'screens/admin/admin_shell.dart';
 import 'screens/auth/complete_profile_screen.dart';
@@ -21,31 +22,46 @@ class GoDepanneApp extends StatefulWidget {
 
 class _GoDepanneAppState extends State<GoDepanneApp> {
   final _navigatorKey = GlobalKey<NavigatorState>();
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   NotificationService? _notifications;
 
   @override
   void initState() {
     super.initState();
     final auth = context.read<AuthProvider>();
-    if (auth.firebaseReady) {
+    if (auth.backendReady) {
       _notifications = NotificationService();
-      _notifications!.opened().listen(_openFromMessage);
+      _notifications!.incoming().listen(_showNotice);
     }
   }
 
-  void _openFromMessage(RemoteMessage message) {
-    final id = message.data['missionId'];
-    if (id is String && id.isNotEmpty) {
-      _navigatorKey.currentState?.push(
-        MaterialPageRoute(builder: (_) => MissionDetailScreen(missionId: id)),
-      );
-    }
+  void _showNotice(AppNotice notice) {
+    final messenger = _messengerKey.currentState;
+    if (messenger == null) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(notice.title),
+        action: notice.missionId == null
+            ? null
+            : SnackBarAction(
+                label: 'Ouvrir',
+                onPressed: () => _openMission(notice.missionId!),
+              ),
+      ),
+    );
+  }
+
+  void _openMission(String id) {
+    _navigatorKey.currentState?.push(
+      MaterialPageRoute(builder: (_) => MissionDetailScreen(missionId: id)),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: _navigatorKey,
+      scaffoldMessengerKey: _messengerKey,
       title: 'Go Dépanne',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
@@ -100,8 +116,7 @@ class _BlockedScreen extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.block_rounded,
-                  size: 48, color: AppColors.danger),
+              const Icon(Icons.block_rounded, size: 48, color: AppColors.danger),
               const SizedBox(height: 16),
               const Text(
                 'Compte suspendu',

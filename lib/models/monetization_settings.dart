@@ -1,5 +1,5 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../core/app_config.dart';
+import '../core/rows.dart';
 
 class MonetizationSettings {
   const MonetizationSettings({
@@ -22,40 +22,37 @@ class MonetizationSettings {
   final int debtLimit;
   final bool allowInAppDigitalSaspay;
 
-  factory MonetizationSettings.fromDoc(
-    DocumentSnapshot<Map<String, dynamic>>? doc,
-  ) {
-    return MonetizationSettings.fromMap(doc?.data());
+  factory MonetizationSettings.fromRow(Map<String, dynamic>? data) {
+    return MonetizationSettings.fromMap(data);
   }
 
   factory MonetizationSettings.fromMap(Map<String, dynamic>? data) {
     if (data == null || data.isEmpty) return const MonetizationSettings();
     return MonetizationSettings(
-      commissionRate: (data['commissionRate'] as num?)?.toDouble() ??
+      commissionRate: doubleOf(data['commission_rate'] ?? data['commissionRate']) ??
           AppConfig.commissionRate,
-      premiumCommissionRate:
-          (data['premiumCommissionRate'] as num?)?.toDouble() ??
-              AppConfig.premiumCommissionRate,
-      premiumPrice:
-          (data['premiumPrice'] as num?)?.toInt() ?? AppConfig.premiumPrice,
-      boostPrice: (data['boostPrice'] as num?)?.toInt() ?? AppConfig.boostPrice,
-      boostDays: (data['boostDays'] as num?)?.toInt() ?? AppConfig.boostDays,
-      premiumDays:
-          (data['premiumDays'] as num?)?.toInt() ?? AppConfig.premiumDays,
-      debtLimit: (data['debtLimit'] as num?)?.toInt() ?? AppConfig.debtLimit,
-      allowInAppDigitalSaspay: data['allowInAppDigitalSaspay'] == true,
+      premiumCommissionRate: doubleOf(
+            data['premium_commission_rate'] ?? data['premiumCommissionRate'],
+          ) ??
+          AppConfig.premiumCommissionRate,
+      premiumPrice: intOf(data['premium_price'] ?? data['premiumPrice'], AppConfig.premiumPrice),
+      boostPrice: intOf(data['boost_price'] ?? data['boostPrice'], AppConfig.boostPrice),
+      boostDays: intOf(data['boost_days'] ?? data['boostDays'], AppConfig.boostDays),
+      premiumDays: intOf(data['premium_days'] ?? data['premiumDays'], AppConfig.premiumDays),
+      debtLimit: intOf(data['debt_limit'] ?? data['debtLimit'], AppConfig.debtLimit),
+      allowInAppDigitalSaspay:
+          boolOf(data['allow_in_app_digital_saspay'] ?? data['allowInAppDigitalSaspay']),
     );
   }
 
   Map<String, dynamic> toMap() => {
-        'commissionRate': commissionRate,
-        'premiumCommissionRate': premiumCommissionRate,
-        'premiumPrice': premiumPrice,
-        'boostPrice': boostPrice,
-        'boostDays': boostDays,
-        'premiumDays': premiumDays,
-        'debtLimit': debtLimit,
-        'allowInAppDigitalSaspay': allowInAppDigitalSaspay,
-        'updatedAt': FieldValue.serverTimestamp(),
+        'commission_rate': commissionRate,
+        'premium_commission_rate': premiumCommissionRate,
+        'premium_price': premiumPrice,
+        'boost_price': boostPrice,
+        'boost_days': boostDays,
+        'premium_days': premiumDays,
+        'debt_limit': debtLimit,
+        'allow_in_app_digital_saspay': allowInAppDigitalSaspay,
       };
 }

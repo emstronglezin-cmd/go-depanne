@@ -20,7 +20,7 @@ class PaymentGuideScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           const Text(
-            'SasPay encaisse Orange Money et Moov au Burkina (XOF). L’application demande un paiement. Cloud Functions parle à SasPay. Un retour dans l’application ne prouve rien : seul le statut SUCCESS de l’API est accepté.',
+            'SasPay encaisse Orange Money et Moov au Burkina (XOF). L’application demande un paiement. Une fonction Supabase parle à SasPay. Un retour dans l’application ne prouve rien : seul le statut SUCCESS de l’API est accepté.',
             style: TextStyle(color: AppColors.muted, height: 1.45),
           ),
           const SizedBox(height: 18),
@@ -35,33 +35,33 @@ class PaymentGuideScreen extends StatelessWidget {
           ),
           const _GuideStep(
             n: '2',
-            title: 'Secret Firebase, pas l’application',
-            body: 'Dans le dossier du projet, après firebase login :',
-            code: 'firebase functions:secrets:set SASPAY_API_KEY\nfirebase functions:secrets:set SASPAY_WEBHOOK_SECRET',
+            title: 'Secrets Supabase, pas l’application',
+            body: 'Dans le projet Supabase, secrets de fonctions. Ne les collez pas dans le chat ni dans Git.',
+            code: 'SASPAY_API_KEY\nSASPAY_WEBHOOK_SECRET',
           ),
           const _GuideStep(
             n: '3',
             title: 'Administrateur',
-            body: 'Créez functions/.env (non versionné) :',
-            code: 'ADMIN_EMAILS=vous@exemple.com',
+            body: 'Ajoutez votre e-mail dans admin_allowlist, puis appelez claim_admin une fois connecté.',
+            code: 'insert into public.admin_allowlist (email) values (\'vous@exemple.com\');',
           ),
           const _GuideStep(
             n: '4',
-            title: 'Déployer',
-            body: 'Les fonctions sont en europe-west1. Le fichier firebase.json pointe déjà vers functions/.',
-            code: 'firebase deploy --only functions,firestore,storage',
+            title: 'Fonctions déjà préparées',
+            body: 'Les fonctions SasPay sont sur Supabase. Elles refusent un paiement tant que la clé est absente.',
+            code: 'https://ymrrjhxzuvjpgnjebnnm.supabase.co/functions/v1/saspay-webhook',
           ),
           const _GuideStep(
             n: '5',
             title: 'Webhook dans le tableau de bord SasPay',
             body: 'SasPay ne permet pas de créer le webhook par l’API. Collez cette URL, abonnez transaction.success, et mettez le même secret que SASPAY_WEBHOOK_SECRET.',
-            code: 'https://europe-west1-VOTRE_PROJET.cloudfunctions.net/saspayWebhook',
+            code: 'https://ymrrjhxzuvjpgnjebnnm.supabase.co/functions/v1/saspay-webhook',
           ),
           const _GuideStep(
             n: '6',
-            title: 'Relier l’application',
-            body: 'flutterfire configure, puis reconstruisez l’APK. Sans google-services.json et sans firebase_options.dart réel, le téléphone ne peut pas appeler les fonctions.',
-            code: 'flutterfire configure\nflutter build apk --release',
+            title: 'Reconstruire l’application',
+            body: 'L’URL Supabase est déjà dans l’application. Reconstruisez l’APK après avoir ajouté les secrets.',
+            code: 'flutter build apk --release',
           ),
           const SizedBox(height: 8),
           const Text('Ce que fait le téléphone', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
@@ -96,8 +96,8 @@ class PaymentGuideScreen extends StatelessWidget {
             secondary: true,
             onPressed: () async {
               await Clipboard.setData(const ClipboardData(
-                text: 'firebase functions:secrets:set SASPAY_API_KEY\n'
-                    'firebase functions:secrets:set SASPAY_WEBHOOK_SECRET',
+                text: 'SASPAY_API_KEY\n'
+                    'SASPAY_WEBHOOK_SECRET',
               ));
               if (context.mounted) {
                 showAppSnack(context, 'Commandes copiées.');
@@ -122,7 +122,7 @@ class _Flow extends StatelessWidget {
           Text('Parcours', style: TextStyle(fontWeight: FontWeight.w700)),
           SizedBox(height: 8),
           Text('1. Téléphone → createPayment'),
-          Text('2. Cloud Functions → api.saspay.me'),
+          Text('2. Fonction Supabase → api.saspay.me'),
           Text('3. Client confirme Orange ou Moov'),
           Text('4. Téléphone → verifyPayment'),
           Text('5. Webhook signé, en secours'),

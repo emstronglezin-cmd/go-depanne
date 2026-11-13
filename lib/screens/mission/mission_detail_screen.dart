@@ -10,6 +10,7 @@ import '../../models/mission.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/functions_client.dart';
 import '../../services/mission_service.dart';
+import '../../services/storage_service.dart';
 import '../../widgets/ui.dart';
 import 'chat_screen.dart';
 import 'payment_screen.dart';
@@ -53,6 +54,29 @@ class MissionDetailScreen extends StatelessWidget {
               Text(mission.description,
                   style: const TextStyle(
                       fontSize: 18, height: 1.4, fontWeight: FontWeight.w600)),
+              if ((mission.photoUrl ?? '').isNotEmpty) ...[
+                const SizedBox(height: 12),
+                FutureBuilder<String>(
+                  future: context
+                      .read<StorageService>()
+                      .downloadUrl(mission.photoUrl!),
+                  builder: (context, snap) {
+                    final url = snap.data;
+                    if (url == null || !url.startsWith('http')) {
+                      return const SizedBox.shrink();
+                    }
+                    return ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Image.network(
+                        url,
+                        height: 180,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                      ),
+                    );
+                  },
+                ),
+              ],
               const SizedBox(height: 8),
               Text(mission.address,
                   style: const TextStyle(color: AppColors.muted)),

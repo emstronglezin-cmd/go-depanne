@@ -1,20 +1,17 @@
 import 'dart:io';
 
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/app_exception.dart';
-import '../core/firebase_gate.dart';
+import '../core/backend_gate.dart';
 
 class StorageService {
-  StorageService({FirebaseStorage? storage, ImagePicker? picker})
-      : _storageOverride = storage,
-        _picker = picker ?? ImagePicker();
+  StorageService({ImagePicker? picker}) : _picker = picker ?? ImagePicker();
 
-  final FirebaseStorage? _storageOverride;
   final ImagePicker _picker;
 
-  FirebaseStorage get _storage => _storageOverride ?? FirebaseStorage.instance;
+  SupabaseClient get _db => Supabase.instance.client;
 
   Future<XFile?> pickImage({bool camera = false}) {
     return _picker.pickImage(
@@ -25,41 +22,48 @@ class StorageService {
   }
 
   Future<String> uploadAvatar(String uid, XFile file) async {
-    if (!FirebaseGate.ready) return file.path;
-    final ref = _storage.ref('avatars/$uid.jpg');
-    await _put(ref, file);
-    return ref.getDownloadURL();
+    if (!BackendGate.ready) return file.path;
+    final path = '$uid/avatar.jpg';
+    await _put('avatars', path, file);
+    return _db.storage.from('avatars').getPublicUrl(path);
   }
 
   Future<String> uploadIssuePhoto(String missionId, XFile file) async {
-    if (!FirebaseGate.ready) return file.path;
-    final ref = _storage.ref('missions/$missionId/issue.jpg');
-    await _put(ref, file);
-    return ref.getDownloadURL();
+    if (!BackendGate.ready) return file.path;
+    final path = '$missionId/issue.jpg';
+    await _put('issues', path, file);
+    return 'issues/$path';
   }
 
   Future<String> uploadIdentity(String uid, XFile file) async {
-    if (!FirebaseGate.ready) return file.path;
-    final ref = _storage.ref('kyc/$uid/identity.jpg');
-    await _put(ref, file);
-    return ref.fullPath;
+    if (!BackendGate.ready) return file.path;
+    final path = '$uid/identity.jpg';
+    await _put('kyc', path, file);
+    return 'kyc/$path';
   }
 
-  Future<String> downloadUrl(String path) {
-    if (!FirebaseGate.ready || path.startsWith('/') || path.startsWith('file:')) {
-      return Future<String>.value(path);
+  Future<String> downloadUrl(String path) async {
+    if (!BackendGate.ready || path.startsWith('/') || path.startsWith('file:') || path.startsWith('http')) {
+      return path;
     }
-    return _storage.ref(path).getDownloadURL();
+    if (path.startsWith('kyc/')) {
+      return _db.storage.from('kyc').createSignedUrl(path.substring(4), 60 * 10);
+    }
+    if (path.startsWith('issues/')) {
+      return _db.storage.from('issues').createSignedUrl(path.substring(7), 60 * 10);
+    }
+    return path;
   }
 
-  Future<void> _put(Reference ref, XFile file) async {
+  Future<void> _put(String bucket, String path, XFile file) async {
     try {
-      await ref.putFile(
-        File(file.path),
-        SettableMetadata(contentType: 'image/jpeg'),
-      );
-    } on FirebaseException catch (e) {
-      throw AppException(e.message ?? 'Envoi de la photo impossible.');
+      await _db.storage.from(bucket).uploadBinary(
+            path,
+            await File(file.path).readAsBytes(),
+            fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+          );
+    } on StorageException catch (e) {
+      throw AppException(e.message);
     }
   }
 }

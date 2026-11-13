@@ -20,12 +20,12 @@ class SetupScreen extends StatelessWidget {
             const BrandMark(size: 84),
             const SizedBox(height: 20),
             const Text(
-              'L’application s’ouvre.\nFirebase n’est pas encore branché.',
+              'L’application s’ouvre.\nSupabase n’est pas encore joignable.',
               style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, height: 1.12),
             ),
             const SizedBox(height: 12),
             const Text(
-              'L’écran rouge « No Firebase App [DEFAULT] » venait d’un appel à Firebase avant initializeApp(). Ce démarrage est corrigé. Les comptes et les paiements réels demandent encore votre projet Firebase et votre clé SasPay, côté serveur uniquement.',
+              'Les comptes passent par Supabase. Les paiements réels demandent encore votre clé SasPay, uniquement dans les secrets du serveur.',
               style: TextStyle(color: AppColors.muted, height: 1.45, fontSize: 16),
             ),
             if (failure != null) ...[
@@ -53,9 +53,9 @@ class SetupScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 22),
-            const _Step('1', 'Créez un projet Firebase. Activez Auth e-mail et téléphone, Firestore, Storage, Messaging et Functions.'),
-            const _Step('2', 'Sur votre machine : dart pub global activate flutterfire_cli puis flutterfire configure. Cela remplace lib/firebase_options.dart et ajoute google-services.json.'),
-            const _Step('3', 'Placez la clé SasPay dans le secret SASPAY_API_KEY, déployez les fonctions, puis reconstruisez l’APK. Le détail est dans « Intégrer SasPay ».'),
+            const _Step('1', 'Le projet Supabase go-depanne est déjà créé. L’URL et la clé publique sont dans l’application.'),
+            const _Step('2', 'Ajoutez SASPAY_API_KEY et SASPAY_WEBHOOK_SECRET dans les secrets Supabase, pas dans l’application.'),
+            const _Step('3', 'Pour le SMS, branchez un fournisseur dans Authentication. Sans cela, l’e-mail reste la connexion.'),
             const _Step('4', 'Ajoutez MAPS_API_KEY dans android/local.properties pour la carte.'),
           ],
         ),

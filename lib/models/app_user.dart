@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../core/rows.dart';
 
 class AppUser {
   const AppUser({
@@ -35,46 +35,23 @@ class AppUser {
   bool get isTechnician => role == 'technician';
   bool get isAdmin => role == 'admin';
 
-  factory AppUser.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data() ?? {};
-    final geo = data['location'];
+  factory AppUser.fromRow(Map<String, dynamic> data, {String? id}) {
     return AppUser(
-      id: doc.id,
+      id: id ?? data['id'] as String? ?? '',
       name: (data['name'] as String?)?.trim().isNotEmpty == true
           ? data['name'] as String
           : 'Utilisateur',
       role: data['role'] as String? ?? 'client',
       email: data['email'] as String?,
       phone: data['phone'] as String?,
-      photoUrl: data['photoUrl'] as String?,
+      photoUrl: (data['photo_url'] ?? data['photoUrl']) as String?,
       city: data['city'] as String? ?? 'Ouagadougou',
-      blocked: data['blocked'] == true,
-      fcmToken: data['fcmToken'] as String?,
-      lat: geo is GeoPoint ? geo.latitude : (data['lat'] as num?)?.toDouble(),
-      lng: geo is GeoPoint ? geo.longitude : (data['lng'] as num?)?.toDouble(),
-      createdAt: _date(data['createdAt']),
-      lastSeen: _date(data['lastSeen']),
+      blocked: boolOf(data['blocked']),
+      fcmToken: (data['push_token'] ?? data['fcmToken']) as String?,
+      lat: doubleOf(data['lat']),
+      lng: doubleOf(data['lng']),
+      createdAt: dateOf(data['created_at'] ?? data['createdAt']),
+      lastSeen: dateOf(data['last_seen'] ?? data['lastSeen']),
     );
   }
-
-  Map<String, dynamic> toCreateMap() {
-    return {
-      'name': name,
-      'role': role,
-      'email': email,
-      'phone': phone,
-      'photoUrl': photoUrl,
-      'city': city,
-      'blocked': false,
-      'createdAt': FieldValue.serverTimestamp(),
-      'lastSeen': FieldValue.serverTimestamp(),
-      if (lat != null && lng != null) 'location': GeoPoint(lat!, lng!),
-    };
-  }
-}
-
-DateTime? _date(dynamic value) {
-  if (value is Timestamp) return value.toDate();
-  if (value is DateTime) return value;
-  return null;
 }

@@ -1,5 +1,5 @@
 /// Configuration produit. Les montants réellement encaissés sont recalculés
-/// côté Cloud Functions : ces constantes ne servent que d'affichage de repli.
+/// côté serveur Supabase : ces constantes ne servent que d'affichage de repli.
 class AppConfig {
   static const appName = 'Go Dépanne';
   static const tagline = 'Un dépanneur vérifié, près de chez vous.';

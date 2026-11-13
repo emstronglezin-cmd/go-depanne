@@ -2,23 +2,18 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../core/firebase_gate.dart';
+import '../core/backend_gate.dart';
 import '../models/app_user.dart';
 import '../services/auth_service.dart';
-import '../services/notification_service.dart';
 
 class AuthProvider extends ChangeNotifier {
-  AuthProvider({AuthService? auth, NotificationService? notifications})
-      : _auth = auth ?? AuthService(),
-        _notifications = notifications ?? NotificationService() {
+  AuthProvider({AuthService? auth}) : _auth = auth ?? AuthService() {
     _sessionSub = _auth.watchSession().listen(_onSession);
   }
 
   final AuthService _auth;
-  final NotificationService _notifications;
   StreamSubscription<String?>? _sessionSub;
   StreamSubscription<AppUser?>? _profileSub;
-  StreamSubscription<String>? _tokenSub;
 
   bool loading = true;
   bool busy = false;
@@ -26,13 +21,12 @@ class AuthProvider extends ChangeNotifier {
   String? error;
   String? pendingMissionId;
 
-  bool get firebaseReady => FirebaseGate.ready;
+  bool get backendReady => BackendGate.ready;
   bool get needsProfile => !loading && _signedIn && user == null;
   bool get _signedIn => _auth.currentUid != null;
 
   Future<void> _onSession(String? uid) async {
     await _profileSub?.cancel();
-    await _tokenSub?.cancel();
     if (uid == null) {
       user = null;
       loading = false;
@@ -48,28 +42,8 @@ class AuthProvider extends ChangeNotifier {
       loading = false;
       notifyListeners();
     });
-    if (FirebaseGate.ready) {
-      unawaited(_bindNotifications(uid));
+    if (BackendGate.ready) {
       unawaited(_auth.touch(uid));
-    }
-  }
-
-  Future<void> _bindNotifications(String uid) async {
-    try {
-      await _notifications.requestPermission();
-      final token = await _notifications.token();
-      if (token != null) await _auth.saveToken(uid, token);
-      _tokenSub = _notifications.tokenRefresh().listen((value) {
-        _auth.saveToken(uid, value);
-      });
-      final initial = await _notifications.initial();
-      final missionId = initial?.data['missionId'];
-      if (missionId is String && missionId.isNotEmpty) {
-        pendingMissionId = missionId;
-        notifyListeners();
-      }
-    } catch (_) {
-      // Les notifications ne doivent pas bloquer la connexion.
     }
   }
 
@@ -98,7 +72,6 @@ class AuthProvider extends ChangeNotifier {
   void dispose() {
     _sessionSub?.cancel();
     _profileSub?.cancel();
-    _tokenSub?.cancel();
     super.dispose();
   }
 }

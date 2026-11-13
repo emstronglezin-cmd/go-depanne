@@ -1,47 +1,37 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/app_exception.dart';
-import '../core/firebase_gate.dart';
+import '../core/backend_gate.dart';
 import '../core/formatters.dart';
+import '../core/supabase_config.dart';
 import '../models/app_user.dart';
 import 'local_store.dart';
 
 class AuthService {
-  AuthService({FirebaseAuth? auth, FirebaseFirestore? firestore})
-      : _authOverride = auth,
-        _dbOverride = firestore;
+  bool get _local => !BackendGate.ready;
 
-  final FirebaseAuth? _authOverride;
-  final FirebaseFirestore? _dbOverride;
+  SupabaseClient get _db => Supabase.instance.client;
 
-  bool get _local => !FirebaseGate.ready;
-
-  FirebaseAuth get _auth => _authOverride ?? FirebaseAuth.instance;
-
-  FirebaseFirestore get _db => _dbOverride ?? FirebaseFirestore.instance;
-
-  /// Identifiant de session, sans lire Firebase tant qu’il n’est pas prêt.
   Stream<String?> watchSession() {
     if (_local) return LocalStore.instance.watchSession();
-    return _auth.authStateChanges().map((user) => user?.uid);
+    return _db.auth.onAuthStateChange.map((event) => event.session?.user.id);
   }
 
   String? get currentUid =>
-      _local ? LocalStore.instance.sessionUid : _auth.currentUser?.uid;
+      _local ? LocalStore.instance.sessionUid : _db.auth.currentUser?.id;
 
   Future<AppUser?> loadProfile(String uid) async {
     if (_local) return LocalStore.instance.profile(uid);
-    final doc = await _db.collection('users').doc(uid).get();
-    if (!doc.exists) return null;
-    return AppUser.fromDoc(doc);
+    final row = await _db.from('profiles').select().eq('id', uid).maybeSingle();
+    if (row == null) return null;
+    return AppUser.fromRow(Map<String, dynamic>.from(row));
   }
 
   Stream<AppUser?> profileStream(String uid) {
     if (_local) return LocalStore.instance.watchProfile(uid);
-    return _db.collection('users').doc(uid).snapshots().map((doc) {
-      if (!doc.exists) return null;
-      return AppUser.fromDoc(doc);
+    return _db.from('profiles').stream(primaryKey: ['id']).eq('id', uid).map((rows) {
+      if (rows.isEmpty) return null;
+      return AppUser.fromRow(Map<String, dynamic>.from(rows.first));
     });
   }
 
@@ -51,11 +41,8 @@ class AuthService {
       return;
     }
     try {
-      await _auth.signInWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
-      );
-    } on FirebaseAuthException catch (e) {
+      await _db.auth.signInWithPassword(email: email.trim(), password: password);
+    } on AuthException catch (e) {
       throw AppException(_authMessage(e));
     }
   }
@@ -86,13 +73,22 @@ class AuthService {
       return;
     }
     try {
-      final cred = await _auth.createUserWithEmailAndPassword(
+      final response = await _db.auth.signUp(
         email: email.trim(),
         password: password,
+        data: {'name': name.trim()},
       );
-      await cred.user?.updateDisplayName(name.trim());
+      final user = response.user;
+      if (user == null) {
+        throw AppException('Création du compte impossible.');
+      }
+      if (response.session == null) {
+        throw AppException(
+          'Un e-mail de confirmation a été envoyé. Ouvrez-le, puis reconnectez-vous.',
+        );
+      }
       await _createProfile(
-        uid: cred.user!.uid,
+        uid: user.id,
         name: name.trim(),
         email: email.trim(),
         phone: normalizeBfPhone(phone),
@@ -102,8 +98,10 @@ class AuthService {
         indicativePrice: indicativePrice,
         bio: bio,
       );
-    } on FirebaseAuthException catch (e) {
+    } on AuthException catch (e) {
       throw AppException(_authMessage(e));
+    } on PostgrestException catch (e) {
+      throw AppException(e.message);
     }
   }
 
@@ -128,11 +126,10 @@ class AuthService {
       );
       return;
     }
-    final user = _auth.currentUser;
+    final user = _db.auth.currentUser;
     if (user == null) throw AppException('Session expirée.');
-    await user.updateDisplayName(name.trim());
     await _createProfile(
-      uid: user.uid,
+      uid: user.id,
       name: name.trim(),
       email: user.email,
       phone: normalizeBfPhone(phone),
@@ -156,37 +153,31 @@ class AuthService {
     required String bio,
   }) async {
     final safeRole = role == 'technician' ? 'technician' : 'client';
-    final batch = _db.batch();
-    batch.set(_db.collection('users').doc(uid), {
+    await _db.from('profiles').upsert({
+      'id': uid,
       'name': name,
       'role': safeRole,
       'email': email,
       'phone': phone,
       'city': city,
       'blocked': false,
-      'createdAt': FieldValue.serverTimestamp(),
-      'lastSeen': FieldValue.serverTimestamp(),
     });
     if (safeRole == 'technician') {
-      batch.set(_db.collection('technicians').doc(uid), {
+      await _db.from('technicians').upsert({
+        'id': uid,
         'name': name,
         'services': services.isEmpty ? ['autres'] : services,
         'bio': bio.trim(),
         'city': city,
         'rating': 0,
-        'reviewCount': 0,
-        'indicativePrice': indicativePrice,
+        'review_count': 0,
+        'indicative_price': indicativePrice,
         'available': false,
         'verified': false,
-        'verificationStatus': 'pending',
-        'zoneRadiusKm': 15,
-        'totalEarnings': 0,
-        'commissionDue': 0,
-        'commissionRate': 0.10,
-        'createdAt': FieldValue.serverTimestamp(),
+        'verification_status': 'pending',
+        'zone_radius_km': 15,
       });
     }
-    await batch.commit();
   }
 
   Future<void> sendReset(String email) async {
@@ -195,9 +186,22 @@ class AuthService {
       return;
     }
     try {
-      await _auth.sendPasswordResetEmail(email: email.trim());
-    } on FirebaseAuthException catch (e) {
+      await _db.auth.resetPasswordForEmail(
+        email.trim(),
+        redirectTo: SupabaseConfig.authRedirect,
+      );
+    } on AuthException catch (e) {
       throw AppException(_authMessage(e));
+    }
+  }
+
+  Future<bool> phoneAuthEnabled() async {
+    if (_local) return false;
+    try {
+      final raw = await _db.rpc('phone_auth_enabled');
+      return raw == true;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -205,101 +209,104 @@ class AuthService {
     required String phone,
     required void Function(String verificationId) onCodeSent,
     required void Function(AppException error) onError,
-    required void Function(PhoneAuthCredential credential) onAutoVerified,
   }) async {
-    if (_local) {
+    if (_local || !await phoneAuthEnabled()) {
       onError(AppException(
-        'La connexion par SMS nécessite Firebase. Créez un compte avec votre e-mail.',
+        'La vérification SMS n’est pas activée. Créez un compte avec votre e-mail.',
       ));
       return;
     }
-    await _auth.verifyPhoneNumber(
-      phoneNumber: normalizeBfPhone(phone),
-      timeout: const Duration(seconds: 60),
-      verificationCompleted: onAutoVerified,
-      verificationFailed: (e) => onError(AppException(_authMessage(e))),
-      codeSent: (verificationId, _) => onCodeSent(verificationId),
-      codeAutoRetrievalTimeout: (_) {},
-    );
+    final normalized = normalizeBfPhone(phone);
+    try {
+      await _db.auth.signInWithOtp(phone: normalized);
+      onCodeSent(normalized);
+    } on AuthException catch (e) {
+      onError(AppException(_authMessage(e)));
+    }
   }
 
-  Future<void> signInWithCredential(PhoneAuthCredential credential) async {
+  Future<void> confirmPhoneCode({
+    required String phone,
+    required String sms,
+  }) async {
     try {
-      await _auth.signInWithCredential(credential);
-    } on FirebaseAuthException catch (e) {
+      await _db.auth.verifyOTP(
+        phone: phone,
+        token: sms.trim(),
+        type: OtpType.sms,
+      );
+    } on AuthException catch (e) {
       throw AppException(_authMessage(e));
     }
   }
 
-  PhoneAuthCredential credentialFromCode(String verificationId, String sms) {
-    return PhoneAuthProvider.credential(
-      verificationId: verificationId,
-      smsCode: sms.trim(),
-    );
-  }
-
   Future<void> signOut() {
     if (_local) return LocalStore.instance.signOut();
-    return _auth.signOut();
+    return _db.auth.signOut();
   }
 
   Future<void> touch(String uid) {
     if (_local) return LocalStore.instance.touch(uid);
-    return _db.collection('users').doc(uid).set({
-      'lastSeen': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    return _db.from('profiles').update({
+      'last_seen': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', uid);
   }
 
   Future<void> saveToken(String uid, String token) {
-    if (_local) return Future<void>.value();
-    return _db.collection('users').doc(uid).set({
-      'fcmToken': token,
-    }, SetOptions(merge: true));
+    if (_local || token.isEmpty) return Future<void>.value();
+    return _db.from('profiles').update({'push_token': token}).eq('id', uid);
   }
 
   Future<void> updatePhoto(String uid, String url) {
     if (_local) return LocalStore.instance.updatePhoto(uid, url);
-    return _db.collection('users').doc(uid).set({
-      'photoUrl': url,
-    }, SetOptions(merge: true));
+    return _db.from('profiles').update({'photo_url': url}).eq('id', uid);
   }
 
   Future<void> updateLocation(
-      String uid, double lat, double lng, String? city) {
+    String uid,
+    double lat,
+    double lng,
+    String? city,
+  ) async {
     if (_local) return LocalStore.instance.updateLocation(uid, lat, lng, city);
-    return _db.collection('users').doc(uid).set({
-      'location': GeoPoint(lat, lng),
+    await _db.from('profiles').update({
+      'lat': lat,
+      'lng': lng,
       if (city != null && city.isNotEmpty) 'city': city,
-      'lastSeen': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+      'last_seen': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', uid);
+    final profile = await loadProfile(uid);
+    if (profile?.isTechnician != true) return;
+    await _db.from('technician_locations').upsert({
+      'technician_id': uid,
+      'lat': lat,
+      'lng': lng,
+    });
   }
 
-  String _authMessage(FirebaseAuthException e) {
-    switch (e.code) {
-      case 'invalid-email':
-        return 'Adresse e-mail invalide.';
-      case 'user-disabled':
-        return 'Ce compte est désactivé.';
-      case 'user-not-found':
-      case 'wrong-password':
-      case 'invalid-credential':
-        return 'E-mail ou mot de passe incorrect.';
-      case 'email-already-in-use':
-        return 'Un compte existe déjà avec cet e-mail.';
-      case 'weak-password':
-        return 'Mot de passe trop court. 8 caractères minimum.';
-      case 'too-many-requests':
-        return 'Trop de tentatives. Réessayez dans quelques minutes.';
-      case 'network-request-failed':
-        return 'Connexion impossible. Vérifiez le réseau.';
-      case 'invalid-phone-number':
-        return 'Numéro invalide. Utilisez un numéro burkinabè, ex. 70 12 34 56.';
-      case 'invalid-verification-code':
-        return 'Code SMS incorrect.';
-      case 'session-expired':
-        return 'Le code a expiré. Demandez-en un nouveau.';
-      default:
-        return e.message ?? 'Authentification impossible.';
+  String _authMessage(AuthException e) {
+    final text = e.message.toLowerCase();
+    if (text.contains('invalid login') || text.contains('invalid credentials')) {
+      return 'E-mail ou mot de passe incorrect.';
     }
+    if (text.contains('already registered') || text.contains('already been registered')) {
+      return 'Un compte existe déjà avec cet e-mail.';
+    }
+    if (text.contains('password')) {
+      return 'Mot de passe trop court. 8 caractères minimum.';
+    }
+    if (text.contains('email')) {
+      return 'Adresse e-mail invalide.';
+    }
+    if (text.contains('phone') || text.contains('sms') || text.contains('otp')) {
+      return 'La vérification SMS n’est pas encore activée. Créez un compte avec votre e-mail.';
+    }
+    if (text.contains('rate') || text.contains('too many')) {
+      return 'Trop de tentatives. Réessayez dans quelques minutes.';
+    }
+    if (text.contains('network') || text.contains('fetch')) {
+      return 'Connexion impossible. Vérifiez le réseau.';
+    }
+    return e.message;
   }
 }

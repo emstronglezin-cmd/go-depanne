@@ -1,29 +1,21 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/app_exception.dart';
-import '../core/firebase_gate.dart';
+import '../core/backend_gate.dart';
 import '../models/chat_message.dart';
 import '../models/mission.dart';
 import 'local_store.dart';
 
 class MissionService {
-  MissionService({FirebaseFirestore? firestore}) : _dbOverride = firestore;
+  bool get _local => !BackendGate.ready;
 
-  final FirebaseFirestore? _dbOverride;
-
-  bool get _local => !FirebaseGate.ready;
-
-  FirebaseFirestore get _db => _dbOverride ?? FirebaseFirestore.instance;
+  SupabaseClient get _db => Supabase.instance.client;
 
   Stream<List<Mission>> watchClient(String uid) {
-    if (_local) return LocalStore.instance.watch(() => LocalStore.instance.missions(clientId: uid));
-    return _db
-        .collection('missions')
-        .where('clientId', isEqualTo: uid)
-        .orderBy('createdAt', descending: true)
-        .limit(50)
-        .snapshots()
-        .map((s) => s.docs.map(Mission.fromDoc).toList());
+    if (_local) {
+      return LocalStore.instance.watch(() => LocalStore.instance.missions(clientId: uid));
+    }
+    return _db.from('missions').stream(primaryKey: ['id']).eq('client_id', uid).map(_missions);
   }
 
   Stream<List<Mission>> watchTechnician(String uid) {
@@ -31,35 +23,33 @@ class MissionService {
       return LocalStore.instance.watch(() => LocalStore.instance.missions(technicianId: uid));
     }
     return _db
-        .collection('missions')
-        .where('technicianId', isEqualTo: uid)
-        .orderBy('createdAt', descending: true)
-        .limit(50)
-        .snapshots()
-        .map((s) => s.docs.map(Mission.fromDoc).toList());
+        .from('missions')
+        .stream(primaryKey: ['id'])
+        .eq('technician_id', uid)
+        .map(_missions);
   }
 
   Stream<List<Mission>> watchOpenBroadcasts() {
     if (_local) {
-      return LocalStore.instance.watch(
-        () => LocalStore.instance.missions(status: 'pending'),
-      );
+      return LocalStore.instance.watch(() => LocalStore.instance.missions(status: 'pending'));
     }
-    return _db
-        .collection('missions')
-        .where('status', isEqualTo: 'pending')
-        .orderBy('createdAt', descending: true)
-        .limit(40)
-        .snapshots()
-        .map((s) => s.docs.map(Mission.fromDoc).toList());
+    return _db.from('missions').stream(primaryKey: ['id']).eq('status', 'pending').map(_missions);
   }
 
   Stream<Mission?> watchOne(String id) {
     if (_local) return LocalStore.instance.watch(() => LocalStore.instance.oneMission(id));
-    return _db.collection('missions').doc(id).snapshots().map((doc) {
-      if (!doc.exists) return null;
-      return Mission.fromDoc(doc);
+    return _db.from('missions').stream(primaryKey: ['id']).eq('id', id).map((rows) {
+      if (rows.isEmpty) return null;
+      return Mission.fromRow(Map<String, dynamic>.from(rows.first));
     });
+  }
+
+  List<Mission> _missions(List<Map<String, dynamic>> rows) {
+    final list = rows.map((row) => Mission.fromRow(Map<String, dynamic>.from(row))).toList();
+    list.sort((a, b) => (b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+        .compareTo(a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0)));
+    if (list.length > 50) return list.sublist(0, 50);
+    return list;
   }
 
   Future<String> create({
@@ -93,47 +83,46 @@ class MissionService {
     if (description.trim().length < 8) {
       throw AppException('Décrivez le problème en quelques mots.');
     }
-    final ref = _db.collection('missions').doc();
-    await ref.set({
-      'clientId': clientId,
-      'clientName': clientName,
-      'technicianId': technicianId,
-      'serviceType': serviceType,
-      'description': description.trim(),
-      'address': address.trim(),
-      'city': city,
-      'location': GeoPoint(lat, lng),
-      'indicativePrice': indicativePrice,
-      'photoUrl': photoUrl,
-      'status': 'pending',
-      'paymentStatus': 'unpaid',
-      'paymentMethod': 'none',
-      'commissionAmount': 0,
-      'commissionPaid': false,
-      'payoutStatus': 'none',
-      'createdAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
-    return ref.id;
+    try {
+      final row = await _db.from('missions').insert({
+        'client_id': clientId,
+        'client_name': clientName,
+        'technician_id': technicianId,
+        'service_type': serviceType,
+        'description': description.trim(),
+        'address': address.trim(),
+        'city': city,
+        'lat': lat,
+        'lng': lng,
+        'indicative_price': indicativePrice,
+        'photo_url': photoUrl,
+        'status': 'pending',
+        'payment_status': 'unpaid',
+        'payment_method': 'none',
+        'commission_amount': 0,
+        'commission_paid': false,
+        'payout_status': 'none',
+      }).select('id').single();
+      return row['id'] as String;
+    } on PostgrestException catch (e) {
+      throw AppException(e.message);
+    }
   }
 
   Future<void> attachPhoto(String missionId, String url) {
     if (_local) return LocalStore.instance.attachPhoto(missionId, url);
-    return _db.collection('missions').doc(missionId).set({
-      'photoUrl': url,
-    }, SetOptions(merge: true));
+    return _db.from('missions').update({'photo_url': url}).eq('id', missionId);
   }
 
   Stream<List<ChatMessage>> watchMessages(String missionId) {
     if (_local) return LocalStore.instance.watch(() => LocalStore.instance.messages(missionId));
-    return _db
-        .collection('missions')
-        .doc(missionId)
-        .collection('messages')
-        .orderBy('createdAt')
-        .limit(200)
-        .snapshots()
-        .map((s) => s.docs.map(ChatMessage.fromDoc).toList());
+    return _db.from('messages').stream(primaryKey: ['id']).eq('mission_id', missionId).map((rows) {
+      final list = rows.map((row) => ChatMessage.fromRow(Map<String, dynamic>.from(row))).toList();
+      list.sort((a, b) => (a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+          .compareTo(b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0)));
+      if (list.length > 200) return list.sublist(list.length - 200);
+      return list;
+    });
   }
 
   Future<void> sendMessage({
@@ -151,11 +140,15 @@ class MissionService {
     }
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
-    await _db.collection('missions').doc(missionId).collection('messages').add({
-      'senderId': senderId,
-      'text': trimmed,
-      'type': 'text',
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+    try {
+      await _db.from('messages').insert({
+        'mission_id': missionId,
+        'sender_id': senderId,
+        'body': trimmed,
+        'type': 'text',
+      });
+    } on PostgrestException catch (e) {
+      throw AppException(e.message);
+    }
   }
 }

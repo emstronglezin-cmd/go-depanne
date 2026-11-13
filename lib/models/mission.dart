@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../core/rows.dart';
 
 class Mission {
   const Mission({
@@ -66,49 +66,39 @@ class Mission {
   bool get isClosed =>
       status == 'completed' || status == 'cancelled' || status == 'refused';
 
-  factory Mission.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data() ?? {};
-    final geo = data['location'];
+  factory Mission.fromRow(Map<String, dynamic> data, {String? id}) {
     return Mission(
-      id: doc.id,
-      clientId: data['clientId'] as String? ?? '',
-      clientName: data['clientName'] as String? ?? 'Client',
-      technicianId: data['technicianId'] as String?,
-      technicianName: data['technicianName'] as String?,
-      serviceType: data['serviceType'] as String? ?? 'autres',
+      id: id ?? data['id'] as String? ?? '',
+      clientId: (data['client_id'] ?? data['clientId']) as String? ?? '',
+      clientName: (data['client_name'] ?? data['clientName']) as String? ?? 'Client',
+      technicianId: (data['technician_id'] ?? data['technicianId']) as String?,
+      technicianName: (data['technician_name'] ?? data['technicianName']) as String?,
+      serviceType: (data['service_type'] ?? data['serviceType']) as String? ?? 'autres',
       description: data['description'] as String? ?? '',
       address: data['address'] as String? ?? '',
       city: data['city'] as String? ?? 'Ouagadougou',
-      lat: geo is GeoPoint
-          ? geo.latitude
-          : (data['lat'] as num?)?.toDouble() ?? 0,
-      lng: geo is GeoPoint
-          ? geo.longitude
-          : (data['lng'] as num?)?.toDouble() ?? 0,
-      photoUrl: data['photoUrl'] as String?,
-      indicativePrice: (data['indicativePrice'] as num?)?.toInt() ?? 0,
-      agreedPrice: (data['agreedPrice'] as num?)?.toInt(),
+      lat: doubleOf(data['lat']) ?? 0,
+      lng: doubleOf(data['lng']) ?? 0,
+      photoUrl: (data['photo_url'] ?? data['photoUrl']) as String?,
+      indicativePrice: intOf(data['indicative_price'] ?? data['indicativePrice']),
+      agreedPrice: (data['agreed_price'] ?? data['agreedPrice']) == null
+          ? null
+          : intOf(data['agreed_price'] ?? data['agreedPrice']),
       status: data['status'] as String? ?? 'pending',
-      paymentStatus: data['paymentStatus'] as String? ?? 'unpaid',
-      paymentMethod: data['paymentMethod'] as String? ?? 'none',
-      commissionAmount: (data['commissionAmount'] as num?)?.toInt() ?? 0,
-      commissionPaid: data['commissionPaid'] == true,
-      clientPhone: data['clientPhone'] as String?,
-      technicianPhone: data['technicianPhone'] as String?,
-      rating: (data['rating'] as num?)?.toInt(),
+      paymentStatus: (data['payment_status'] ?? data['paymentStatus']) as String? ?? 'unpaid',
+      paymentMethod: (data['payment_method'] ?? data['paymentMethod']) as String? ?? 'none',
+      commissionAmount: intOf(data['commission_amount'] ?? data['commissionAmount']),
+      commissionPaid: boolOf(data['commission_paid'] ?? data['commissionPaid']),
+      clientPhone: (data['client_phone'] ?? data['clientPhone']) as String?,
+      technicianPhone: (data['technician_phone'] ?? data['technicianPhone']) as String?,
+      rating: (data['rating'] == null) ? null : intOf(data['rating']),
       review: data['review'] as String?,
-      cancelReason: data['cancelReason'] as String?,
-      payoutStatus: data['payoutStatus'] as String? ?? 'none',
-      createdAt: _date(data['createdAt']),
-      updatedAt: _date(data['updatedAt']),
+      cancelReason: (data['cancel_reason'] ?? data['cancelReason']) as String?,
+      payoutStatus: (data['payout_status'] ?? data['payoutStatus']) as String? ?? 'none',
+      createdAt: dateOf(data['created_at'] ?? data['createdAt']),
+      updatedAt: dateOf(data['updated_at'] ?? data['updatedAt']),
     );
   }
-}
-
-DateTime? _date(dynamic value) {
-  if (value is Timestamp) return value.toDate();
-  if (value is DateTime) return value;
-  return null;
 }
 
 String missionStatusLabel(String status) {

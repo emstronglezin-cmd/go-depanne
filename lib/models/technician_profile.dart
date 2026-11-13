@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../core/rows.dart';
 
 class TechnicianProfile {
   const TechnicianProfile({
@@ -61,44 +61,72 @@ class TechnicianProfile {
       featuredUntil != null && featuredUntil!.isAfter(DateTime.now());
   bool get hasLocation => lat != null && lng != null;
 
-  factory TechnicianProfile.fromDoc(
-      DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data() ?? {};
-    final geo = data['baseLocation'];
+  factory TechnicianProfile.fromRow(Map<String, dynamic> data, {String? id}) {
+    final services = data['services'];
     return TechnicianProfile(
-      id: doc.id,
+      id: id ?? data['id'] as String? ?? '',
       name: data['name'] as String? ?? 'Dépanneur',
-      services: ((data['services'] as List?) ?? const [])
-          .map((e) => e.toString())
-          .toList(),
+      services: services is List
+          ? services.map((e) => e.toString()).toList()
+          : const <String>[],
       bio: data['bio'] as String? ?? '',
-      photoUrl: data['photoUrl'] as String?,
+      photoUrl: (data['photo_url'] ?? data['photoUrl']) as String?,
       city: data['city'] as String? ?? 'Ouagadougou',
-      rating: (data['rating'] as num?)?.toDouble() ?? 0,
-      reviewCount: (data['reviewCount'] as num?)?.toInt() ?? 0,
-      indicativePrice: (data['indicativePrice'] as num?)?.toInt() ?? 5000,
-      available: data['available'] == true,
-      verified: data['verified'] == true,
-      verificationStatus: data['verificationStatus'] as String? ?? 'pending',
-      rejectionNote: data['rejectionNote'] as String?,
-      zoneRadiusKm: (data['zoneRadiusKm'] as num?)?.toDouble() ?? 15,
-      lat: geo is GeoPoint ? geo.latitude : (data['lat'] as num?)?.toDouble(),
-      lng: geo is GeoPoint ? geo.longitude : (data['lng'] as num?)?.toDouble(),
-      premiumUntil: _date(data['premiumUntil']),
-      featuredUntil: _date(data['featuredUntil']),
-      totalEarnings: (data['totalEarnings'] as num?)?.toInt() ?? 0,
-      commissionDue: (data['commissionDue'] as num?)?.toInt() ?? 0,
-      commissionRate: (data['commissionRate'] as num?)?.toDouble() ?? 0.10,
-      payoutPhone: data['payoutPhone'] as String?,
-      payoutNetwork: data['payoutNetwork'] as String?,
-      idDocumentPath: data['idDocumentPath'] as String?,
-      createdAt: _date(data['createdAt']),
+      rating: doubleOf(data['rating']) ?? 0,
+      reviewCount: intOf(data['review_count'] ?? data['reviewCount']),
+      indicativePrice: intOf(data['indicative_price'] ?? data['indicativePrice'], 5000),
+      available: boolOf(data['available']),
+      verified: boolOf(data['verified']),
+      verificationStatus:
+          (data['verification_status'] ?? data['verificationStatus']) as String? ??
+              'pending',
+      rejectionNote: (data['rejection_note'] ?? data['rejectionNote']) as String?,
+      zoneRadiusKm: doubleOf(data['zone_radius_km'] ?? data['zoneRadiusKm']) ?? 15,
+      lat: doubleOf(data['lat']),
+      lng: doubleOf(data['lng']),
+      premiumUntil: dateOf(data['premium_until'] ?? data['premiumUntil']),
+      featuredUntil: dateOf(data['featured_until'] ?? data['featuredUntil']),
+      totalEarnings: intOf(data['total_earnings'] ?? data['totalEarnings']),
+      commissionDue: intOf(data['commission_due'] ?? data['commissionDue']),
+      commissionRate: doubleOf(data['commission_rate'] ?? data['commissionRate']) ?? 0.10,
+      payoutPhone: (data['payout_phone'] ?? data['payoutPhone']) as String?,
+      payoutNetwork: (data['payout_network'] ?? data['payoutNetwork']) as String?,
+      idDocumentPath: (data['id_document_path'] ?? data['idDocumentPath']) as String?,
+      createdAt: dateOf(data['created_at'] ?? data['createdAt']),
     );
   }
-}
 
-DateTime? _date(dynamic value) {
-  if (value is Timestamp) return value.toDate();
-  if (value is DateTime) return value;
-  return null;
+  TechnicianProfile mergePrivate(Map<String, dynamic>? data) {
+    if (data == null || data.isEmpty) return this;
+    return TechnicianProfile(
+      id: id,
+      name: name,
+      services: services,
+      bio: bio,
+      photoUrl: photoUrl,
+      city: city,
+      rating: rating,
+      reviewCount: reviewCount,
+      indicativePrice: indicativePrice,
+      available: available,
+      verified: verified,
+      verificationStatus: verificationStatus,
+      rejectionNote: rejectionNote,
+      zoneRadiusKm: zoneRadiusKm,
+      lat: lat,
+      lng: lng,
+      premiumUntil: premiumUntil,
+      featuredUntil: featuredUntil,
+      totalEarnings: intOf(data['total_earnings'] ?? data['totalEarnings'], totalEarnings),
+      commissionDue: intOf(data['commission_due'] ?? data['commissionDue'], commissionDue),
+      commissionRate:
+          doubleOf(data['commission_rate'] ?? data['commissionRate']) ?? commissionRate,
+      payoutPhone: (data['payout_phone'] ?? data['payoutPhone'] ?? payoutPhone) as String?,
+      payoutNetwork:
+          (data['payout_network'] ?? data['payoutNetwork'] ?? payoutNetwork) as String?,
+      idDocumentPath:
+          (data['id_document_path'] ?? data['idDocumentPath'] ?? idDocumentPath) as String?,
+      createdAt: createdAt,
+    );
+  }
 }

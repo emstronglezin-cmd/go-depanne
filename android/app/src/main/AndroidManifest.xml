@@ -36,22 +36,9 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
-        <!-- Pas d’init native Firebase : sinon le téléphone demande une mise à jour
-             des services Google Play avant même l’écran d’accueil. -->
-        <provider
-            android:name="com.google.firebase.provider.FirebaseInitProvider"
-            android:authorities="${applicationId}.firebaseinitprovider"
-            tools:node="remove" />
-        <provider
-            android:name="io.flutter.plugins.firebase.messaging.FlutterFirebaseMessagingInitProvider"
-            android:authorities="${applicationId}.flutterfirebasemessaginginitprovider"
-            tools:node="remove" />
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${MAPS_API_KEY}"/>
-        <meta-data
-            android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="missions"/>
     </application>
     <queries>
         <intent>

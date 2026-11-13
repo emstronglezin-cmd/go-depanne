@@ -5,7 +5,7 @@ import '../../core/theme.dart';
 import '../../widgets/ui.dart';
 import 'payment_guide_screen.dart';
 
-/// Aperçu sans Firebase, pour qu’un APK non configuré reste ouvrable.
+/// Aperçu si Supabase n’a pas démarré, pour qu’un APK reste ouvrable.
 class PreviewScreen extends StatelessWidget {
   const PreviewScreen({super.key});
 
@@ -33,7 +33,7 @@ class PreviewScreen extends StatelessWidget {
                   ),
                   SizedBox(height: 8),
                   Text(
-                    'Les comptes, la carte et l’encaissement s’activent après Firebase et SasPay.',
+                    'Les comptes passent par Supabase. L’encaissement réel attend la clé SasPay.',
                     style: TextStyle(color: Colors.white70, height: 1.35),
                   ),
                 ],
@@ -55,7 +55,7 @@ class PreviewScreen extends StatelessWidget {
                     service: service,
                     onTap: () => showAppSnack(
                       context,
-                      'Branchez Firebase pour envoyer une vraie demande.',
+                      'Connectez-vous pour envoyer une vraie demande.',
                     ),
                   ),
               ],

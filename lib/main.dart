@@ -1,11 +1,10 @@
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
-import 'core/firebase_gate.dart';
-import 'firebase_options.dart';
+import 'core/backend_gate.dart';
+import 'core/supabase_config.dart';
 import 'providers/auth_provider.dart';
 import 'providers/location_provider.dart';
 import 'services/admin_service.dart';
@@ -16,35 +15,34 @@ import 'services/mission_service.dart';
 import 'services/storage_service.dart';
 import 'services/technician_service.dart';
 
-@pragma('vm:entry-point')
-Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  if (!DefaultFirebaseOptions.isConfigured) return;
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-}
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   ErrorWidget.builder = _friendlyError;
   await LocalStore.instance.load();
-  await _startFirebase();
+  await _startSupabase();
   runApp(const GoDepanneRoot());
 }
 
-Future<void> _startFirebase() async {
-  if (!DefaultFirebaseOptions.isConfigured) {
-    FirebaseGate.ready = false;
-    FirebaseGate.failure =
-        'Les clés Firebase sont encore les valeurs REPLACE. L’application ne peut pas appeler Firebase.';
+Future<void> _startSupabase() async {
+  if (!SupabaseConfig.isConfigured) {
+    BackendGate.ready = false;
+    BackendGate.failure =
+        'Les clés Supabase sont absentes. L’application ne peut pas joindre le serveur.';
     return;
   }
   try {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-    FirebaseGate.ready = true;
-    FirebaseGate.failure = null;
+    await Supabase.initialize(
+      url: SupabaseConfig.url,
+      anonKey: SupabaseConfig.publishableKey,
+      authOptions: const FlutterAuthClientOptions(
+        authFlowType: AuthFlowType.pkce,
+      ),
+    );
+    BackendGate.ready = true;
+    BackendGate.failure = null;
   } catch (error) {
-    FirebaseGate.ready = false;
-    FirebaseGate.failure = error.toString();
+    BackendGate.ready = false;
+    BackendGate.failure = error.toString();
   }
 }
 
@@ -53,8 +51,6 @@ class GoDepanneRoot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Les services ne lisent Firebase*.instance que si FirebaseGate.ready.
-    // Sans configuration, ils utilisent le stockage du téléphone.
     return MultiProvider(
       providers: [
         Provider(create: (_) => AuthService()),
