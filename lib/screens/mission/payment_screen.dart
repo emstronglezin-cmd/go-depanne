@@ -11,7 +11,6 @@ import '../../providers/auth_provider.dart';
 import '../../services/functions_client.dart';
 import '../../services/mission_service.dart';
 import '../../widgets/ui.dart';
-import '../setup/payment_guide_screen.dart';
 
 class PaymentScreen extends StatefulWidget {
   const PaymentScreen({super.key, required this.missionId, required this.kind});
@@ -167,16 +166,6 @@ class _PaymentScreenState extends State<PaymentScreen>
     return Scaffold(
       appBar: AppBar(
         title: const Text('Paiement'),
-        actions: [
-          IconButton(
-            tooltip: 'Comment SasPay est branché',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const PaymentGuideScreen()),
-            ),
-            icon: const Icon(Icons.help_outline),
-          ),
-        ],
       ),
       body: StreamBuilder(
         stream: context.read<MissionService>().watchOne(widget.missionId),

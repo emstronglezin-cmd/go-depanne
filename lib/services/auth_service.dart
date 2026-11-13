@@ -27,21 +27,26 @@ class AuthService {
     return AppUser.fromRow(Map<String, dynamic>.from(row));
   }
 
-  Stream<AppUser?> profileStream(String uid) {
-    if (_local) return LocalStore.instance.watchProfile(uid);
-    return _db.from('profiles').stream(primaryKey: ['id']).eq('id', uid).map((rows) {
+  Stream<AppUser?> profileStream(String uid) async* {
+    if (_local) {
+      yield* LocalStore.instance.watchProfile(uid);
+      return;
+    }
+    yield await loadProfile(uid);
+    yield* _db.from('profiles').stream(primaryKey: ['id']).eq('id', uid).map((rows) {
       if (rows.isEmpty) return null;
       return AppUser.fromRow(Map<String, dynamic>.from(rows.first));
     });
   }
 
   Future<void> signInEmail(String email, String password) async {
+    final normalized = email.trim().toLowerCase();
     if (_local) {
-      await LocalStore.instance.signInEmail(email, password);
+      await LocalStore.instance.signInEmail(normalized, password);
       return;
     }
     try {
-      await _db.auth.signInWithPassword(email: email.trim(), password: password);
+      await _db.auth.signInWithPassword(email: normalized, password: password);
     } on AuthException catch (e) {
       throw AppException(_authMessage(e));
     }
@@ -74,9 +79,17 @@ class AuthService {
     }
     try {
       final response = await _db.auth.signUp(
-        email: email.trim(),
+        email: email.trim().toLowerCase(),
         password: password,
-        data: {'name': name.trim()},
+        data: {
+          'name': name.trim(),
+          'role': role == 'technician' ? 'technician' : 'client',
+          'phone': normalizeBfPhone(phone),
+          'city': city,
+          'services': services.isEmpty ? ['autres'] : services,
+          'bio': bio.trim(),
+          'indicative_price': indicativePrice,
+        },
       );
       final user = response.user;
       if (user == null) {
@@ -90,7 +103,7 @@ class AuthService {
       await _createProfile(
         uid: user.id,
         name: name.trim(),
-        email: email.trim(),
+        email: email.trim().toLowerCase(),
         phone: normalizeBfPhone(phone),
         role: role,
         city: city,
@@ -187,7 +200,7 @@ class AuthService {
     }
     try {
       await _db.auth.resetPasswordForEmail(
-        email.trim(),
+        email.trim().toLowerCase(),
         redirectTo: SupabaseConfig.authRedirect,
       );
     } on AuthException catch (e) {

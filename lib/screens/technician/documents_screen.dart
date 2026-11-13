@@ -26,10 +26,27 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     try {
       final file = await storage.pickImage(camera: camera);
       if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Envoyer ce justificatif ?'),
+          content: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.memory(bytes, height: 220, fit: BoxFit.cover),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Envoyer')),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
       final path = await storage.uploadIdentity(uid, file);
       await technicians.saveIdentityPath(uid, path);
       if (mounted) {
-        showAppSnack(context, 'Pièce envoyée. Validation sous 24 h ouvrées.');
+        showAppSnack(context, 'Pièce envoyée. Elle est en attente de vérification.');
       }
     } catch (e) {
       if (mounted) showAppSnack(context, '$e', error: true);
@@ -55,6 +72,25 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
             style: TextStyle(color: AppColors.muted, height: 1.4),
           ),
           const SizedBox(height: 20),
+          StreamBuilder(
+            stream: context.read<TechnicianService>().watch(
+                  context.read<AuthProvider>().user?.id ?? '',
+                ),
+            builder: (context, snap) {
+              final tech = snap.data;
+              final status = tech?.verificationStatus ?? 'pending';
+              final label = switch (status) {
+                'approved' => 'Validé. Vous pouvez accepter des missions.',
+                'rejected' =>
+                  'Refusé. ${tech?.rejectionNote ?? 'Envoyez une pièce plus lisible.'}',
+                _ => tech?.idDocumentPath == null
+                    ? 'Non soumis. Envoyez une pièce pour demander la vérification.'
+                    : 'En attente de vérification. Vous ne pouvez pas vous valider vous-même.',
+              };
+              return GdCard(child: Text(label, style: const TextStyle(height: 1.4)));
+            },
+          ),
+          const SizedBox(height: 16),
           GdButton(
             label: 'Prendre une photo',
             icon: Icons.photo_camera_outlined,

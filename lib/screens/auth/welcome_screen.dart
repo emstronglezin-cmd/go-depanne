@@ -4,7 +4,6 @@ import '../../core/theme.dart';
 import '../../widgets/ui.dart';
 import '../legal/legal_screen.dart';
 import 'login_screen.dart';
-import 'phone_screen.dart';
 import 'register_screen.dart';
 
 class WelcomeScreen extends StatelessWidget {
@@ -83,15 +82,6 @@ class WelcomeScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Center(
-                    child: TextButton(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const PhoneScreen()),
-                      ),
-                      child: const Text('Continuer avec le téléphone'),
-                    ),
-                  ),
                   Center(
                     child: TextButton(
                       onPressed: () => Navigator.push(

@@ -11,8 +11,26 @@ class TechnicianService {
 
   SupabaseClient get _db => Supabase.instance.client;
 
-  Stream<TechnicianProfile?> watch(String uid) {
-    if (_local) return LocalStore.instance.watchTechnician(uid);
+  Future<TechnicianProfile?> load(String uid) async {
+    if (_local) return LocalStore.instance.technician(uid);
+    final row = await _db.from('technicians').select().eq('id', uid).maybeSingle();
+    if (row == null) return null;
+    var profile = TechnicianProfile.fromRow(Map<String, dynamic>.from(row));
+    if (_db.auth.currentUser?.id == uid) {
+      final priv = await _db.from('technician_private').select().eq('id', uid).maybeSingle();
+      if (priv != null) {
+        profile = profile.mergePrivate(Map<String, dynamic>.from(priv));
+      }
+    }
+    return profile;
+  }
+
+  Stream<TechnicianProfile?> watch(String uid) async* {
+    if (_local) {
+      yield* LocalStore.instance.watchTechnician(uid);
+      return;
+    }
+    yield await load(uid);
     final tech = _db.from('technicians').stream(primaryKey: ['id']).eq('id', uid);
     final mine = _db.auth.currentUser?.id == uid;
     if (!mine) {
@@ -107,6 +125,30 @@ class TechnicianService {
     }).eq('id', uid);
   }
 
+  Future<void> updateProfileFields({
+    required String uid,
+    required String name,
+    required String phone,
+    required String city,
+    bool technician = false,
+  }) async {
+    if (_local) {
+      await LocalStore.instance.mergeTechnician(uid, {'name': name, 'city': city});
+      return;
+    }
+    await _db.from('profiles').update({
+      'name': name,
+      'phone': phone,
+      'city': city,
+    }).eq('id', uid);
+    if (technician) {
+      await _db.from('technicians').update({
+        'name': name,
+        'city': city,
+      }).eq('id', uid);
+    }
+  }
+
   Future<void> updatePublicProfile({
     required String uid,
     required String name,
@@ -151,7 +193,7 @@ class TechnicianService {
     return _db.from('technicians').update({'photo_url': url}).eq('id', uid);
   }
 
-  Future<void> saveIdentityPath(String uid, String path) {
+  Future<void> saveIdentityPath(String uid, String path) async {
     if (_local) {
       return LocalStore.instance.mergeTechnician(uid, {
         'idDocumentPath': path,
@@ -159,8 +201,6 @@ class TechnicianService {
         'verified': false,
       });
     }
-    return _db.from('technician_private').update({
-      'id_document_path': path,
-    }).eq('id', uid);
+    await _db.rpc('submit_kyc', params: {'p_path': path});
   }
 }

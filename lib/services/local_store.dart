@@ -404,13 +404,11 @@ class LocalStore {
     if (user['blocked'] == true) throw AppException('Ce compte est désactivé.');
     switch (name) {
       case 'listPaymentNetworks':
-        throw AppException(
-          'SasPay n’est pas dans l’APK. Le paiement en espèces fonctionne. Le mobile money s’active seulement après la clé serveur.',
-        );
       case 'createPayment':
       case 'verifyPayment':
+      case 'confirmPaymentOtp':
         throw AppException(
-          'Le paiement mobile passe par Supabase et la clé SasPay, jamais par l’APK. Utilisez « Le client a payé en espèces ».',
+          'Le paiement mobile est indisponible hors connexion. Réessayez quand le réseau revient.',
         );
       case 'respondToMission':
         return _respond(uid, user, data);

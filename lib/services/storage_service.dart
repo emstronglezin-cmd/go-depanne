@@ -1,5 +1,4 @@
-import 'dart:io';
-
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -13,12 +12,20 @@ class StorageService {
 
   SupabaseClient get _db => Supabase.instance.client;
 
-  Future<XFile?> pickImage({bool camera = false}) {
-    return _picker.pickImage(
-      source: camera ? ImageSource.camera : ImageSource.gallery,
-      imageQuality: 72,
-      maxWidth: 1600,
-    );
+  Future<XFile?> pickImage({bool camera = false}) async {
+    try {
+      return await _picker.pickImage(
+        source: camera ? ImageSource.camera : ImageSource.gallery,
+        imageQuality: 72,
+        maxWidth: 1600,
+      );
+    } on PlatformException {
+      throw AppException(
+        camera
+            ? 'La caméra n’est pas autorisée. Autorisez-la dans les réglages du téléphone.'
+            : 'La galerie n’est pas autorisée. Autorisez les photos dans les réglages du téléphone.',
+      );
+    }
   }
 
   Future<String> uploadAvatar(String uid, XFile file) async {
@@ -57,9 +64,16 @@ class StorageService {
 
   Future<void> _put(String bucket, String path, XFile file) async {
     try {
+      final bytes = await file.readAsBytes();
+      if (bytes.length < 32) {
+        throw AppException('Cette image est vide ou illisible.');
+      }
+      if (bytes.length > 8 * 1024 * 1024) {
+        throw AppException('Image trop lourde. Choisissez une photo plus petite.');
+      }
       await _db.storage.from(bucket).uploadBinary(
             path,
-            await File(file.path).readAsBytes(),
+            bytes,
             fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
           );
     } on StorageException catch (e) {

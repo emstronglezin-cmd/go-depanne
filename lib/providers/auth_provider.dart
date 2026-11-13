@@ -8,6 +8,12 @@ import '../services/auth_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   AuthProvider({AuthService? auth}) : _auth = auth ?? AuthService() {
+    final existing = _auth.currentUid;
+    if (existing != null) {
+      unawaited(_onSession(existing));
+    } else {
+      loading = false;
+    }
     _sessionSub = _auth.watchSession().listen(_onSession);
   }
 
@@ -34,11 +40,17 @@ class AuthProvider extends ChangeNotifier {
       return;
     }
     _profileSub = _auth.profileStream(uid).listen((profile) {
+      if (profile == null && user != null && user!.id == uid) {
+        loading = false;
+        notifyListeners();
+        return;
+      }
       user = profile;
       loading = false;
+      error = null;
       notifyListeners();
     }, onError: (Object e) {
-      error = e.toString();
+      error = e.toString().replaceFirst('AppException: ', '');
       loading = false;
       notifyListeners();
     });
@@ -66,7 +78,15 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() async {
+    await _profileSub?.cancel();
+    _profileSub = null;
+    user = null;
+    error = null;
+    loading = false;
+    notifyListeners();
+    await _auth.signOut();
+  }
 
   @override
   void dispose() {

@@ -29,10 +29,21 @@ class TechnicianDashboard extends StatelessWidget {
         child: StreamBuilder(
           stream: context.read<TechnicianService>().watch(user.id),
           builder: (context, snap) {
+            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+              return const Center(
+                  child: CircularProgressIndicator(color: AppColors.forest));
+            }
             final tech = snap.data;
             if (tech == null) {
               return const Center(
-                  child: CircularProgressIndicator(color: AppColors.forest));
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text(
+                    'Votre dossier métier n’est pas encore créé. Ouvrez le profil et enregistrez vos métiers.',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              );
             }
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),

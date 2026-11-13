@@ -33,9 +33,19 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _loading = true);
     try {
       await context.read<AuthService>().signInEmail(_email.text, _password.text);
-      if (mounted) Navigator.pop(context);
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (e) {
-      if (mounted) showAppSnack(context, '$e', error: true);
+      if (mounted) {
+        final message = '$e';
+        showAppSnack(
+          context,
+          message.contains('incorrect') || message.contains('Invalid')
+              ? 'E-mail ou mot de passe incorrect.'
+              : message,
+          error: true,
+        );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -123,7 +133,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                           validator: (v) =>
-                              (v ?? '').length >= 8 ? null : '8 caractères minimum',
+                              (v ?? '').isEmpty ? 'Mot de passe requis' : null,
                         ),
                       ],
                     ),

@@ -57,7 +57,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             indicativePrice: _price,
             bio: _bio.text,
           );
-      if (mounted) Navigator.pop(context);
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (e) {
       if (mounted) showAppSnack(context, '$e', error: true);
     } finally {

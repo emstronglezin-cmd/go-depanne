@@ -62,6 +62,8 @@ class FunctionsClient {
           });
         case 'claimAdmin':
           return _rpc('claim_admin', const {});
+        case 'sendPush':
+          return _function('dispatch-push', payload);
         default:
           throw AppException('Opération inconnue.');
       }

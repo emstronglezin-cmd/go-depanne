@@ -13,9 +13,9 @@ import '../../services/storage_service.dart';
 import '../../services/technician_service.dart';
 import '../../widgets/ui.dart';
 import '../legal/legal_screen.dart';
-import '../setup/setup_screen.dart';
 import '../technician/documents_screen.dart';
 import '../technician/zone_screen.dart';
+import 'edit_profile_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -31,7 +31,10 @@ class ProfileScreen extends StatelessWidget {
         children: [
           Row(
             children: [
-              AvatarView(url: user.photoUrl, name: user.name, radius: 32),
+              GestureDetector(
+                onTap: () => _changePhoto(context, user.id, user.isTechnician),
+                child: AvatarView(url: user.photoUrl, name: user.name, radius: 32),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -69,21 +72,20 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          if (user.isTechnician) ...[
-            _Tile(
-              icon: Icons.photo_camera_outlined,
-              label: 'Photo de profil',
-              onTap: () async {
-                final storage = context.read<StorageService>();
-                final auth = context.read<AuthService>();
-                final technicians = context.read<TechnicianService>();
-                final file = await storage.pickImage();
-                if (file == null || !context.mounted) return;
-                final url = await storage.uploadAvatar(user.id, file);
-                await auth.updatePhoto(user.id, url);
-                await technicians.setPhoto(user.id, url);
-              },
+          _Tile(
+            icon: Icons.edit_outlined,
+            label: 'Modifier le profil',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => EditProfileScreen(user: user)),
             ),
+          ),
+          _Tile(
+            icon: Icons.photo_camera_outlined,
+            label: 'Photo de profil',
+            onTap: () => _changePhoto(context, user.id, user.isTechnician),
+          ),
+          if (user.isTechnician) ...[
             _Tile(
               icon: Icons.badge_outlined,
               label: 'Pièce d’identité',
@@ -113,14 +115,11 @@ class ProfileScreen extends StatelessWidget {
           ],
           const SizedBox(height: 8),
           if (!BackendGate.ready)
-            _Tile(
-              icon: Icons.cloud_off_outlined,
-              label: 'Brancher Supabase et SasPay',
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => SetupScreen(failure: BackendGate.failure),
-                ),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text(
+                'Le serveur est momentanément injoignable. Vos actions seront reprises dès qu’il répond.',
+                style: TextStyle(color: AppColors.muted, height: 1.35),
               ),
             ),
           _Tile(
@@ -132,7 +131,13 @@ class ProfileScreen extends StatelessWidget {
           _Tile(
             icon: Icons.logout_rounded,
             label: 'Se déconnecter',
-            onTap: () => context.read<AuthProvider>().signOut(),
+            onTap: () async {
+            try {
+              await context.read<AuthProvider>().signOut();
+            } catch (e) {
+              if (context.mounted) showAppSnack(context, '$e', error: true);
+            }
+          },
           ),
           _Tile(
             icon: Icons.delete_outline,
@@ -148,6 +153,75 @@ class ProfileScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _changePhoto(BuildContext context, String uid, bool technician) async {
+    final camera = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Prendre une photo'),
+              onTap: () => Navigator.pop(context, true),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choisir dans la galerie'),
+              onTap: () => Navigator.pop(context, false),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (camera == null || !context.mounted) return;
+    final storage = context.read<StorageService>();
+    try {
+      final file = await storage.pickImage(camera: camera);
+      if (file == null || !context.mounted) return;
+      final bytes = await file.readAsBytes();
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Utiliser cette photo ?'),
+          content: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.memory(bytes, height: 220, fit: BoxFit.cover),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirmer')),
+          ],
+        ),
+      );
+      if (confirmed != true || !context.mounted) return;
+      var spinner = true;
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const Center(child: CircularProgressIndicator(color: AppColors.forest)),
+      );
+      try {
+        final url = await storage.uploadAvatar(uid, file);
+        if (!context.mounted) return;
+        await context.read<AuthService>().updatePhoto(uid, url);
+        if (technician && context.mounted) {
+          await context.read<TechnicianService>().setPhoto(uid, url);
+        }
+        if (context.mounted) showAppSnack(context, 'Photo enregistrée.');
+      } catch (e) {
+        if (context.mounted) showAppSnack(context, '$e', error: true);
+      } finally {
+        if (spinner && context.mounted) {
+          Navigator.of(context, rootNavigator: true).pop();
+          spinner = false;
+        }
+      }
+    } catch (e) {
+      if (context.mounted) showAppSnack(context, '$e', error: true);
+    }
   }
 
   Future<void> _delete(BuildContext context) async {
