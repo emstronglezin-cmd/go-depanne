@@ -5,7 +5,6 @@ import '../../core/catalog.dart';
 import '../../core/formatters.dart';
 import '../../core/theme.dart';
 import '../../models/app_user.dart';
-import '../../services/auth_service.dart';
 import '../../services/technician_service.dart';
 import '../../widgets/ui.dart';
 
@@ -83,17 +82,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       return;
     }
     setState(() => _loading = true);
+    final technicians = context.read<TechnicianService>();
     try {
       final phone = normalizeBfPhone(_phone.text);
-      await context.read<TechnicianService>().updateProfileFields(
+      await technicians.updateProfileFields(
             uid: widget.user.id,
             name: name,
             phone: phone,
             city: _city,
             technician: widget.user.isTechnician,
           );
+      if (!mounted) return;
       if (widget.user.isTechnician) {
-        await context.read<TechnicianService>().updatePublicProfile(
+        await technicians.updatePublicProfile(
               uid: widget.user.id,
               name: name,
               bio: _bio.text.trim(),

@@ -18,52 +18,52 @@ class FunctionsClient {
     try {
       switch (name) {
         case 'createPayment':
-          return _function('create-saspay-payment', payload);
+          return await _function('create-saspay-payment', payload);
         case 'verifyPayment':
-          return _function('verify-saspay-payment', payload);
+          return await _function('verify-saspay-payment', payload);
         case 'listPaymentNetworks':
-          return _function('list-payment-networks', payload);
+          return await _function('list-payment-networks', payload);
         case 'confirmPaymentOtp':
-          return _function('confirm-saspay-otp', payload);
+          return await _function('confirm-saspay-otp', payload);
         case 'deleteMyAccount':
-          return _function('delete-account', payload);
+          return await _function('delete-account', payload);
         case 'respondToMission':
-          return _rpc('respond_to_mission', {
+          return await _rpc('respond_to_mission', {
             'p_mission_id': payload['missionId'],
             'p_accept': payload['accept'] == true,
             'p_agreed_price': payload['agreedPrice'],
           });
         case 'updateMissionStatus':
-          return _rpc('update_mission_status', {
+          return await _rpc('update_mission_status', {
             'p_mission_id': payload['missionId'],
             'p_status': payload['status'],
             'p_reason': payload['reason'],
           });
         case 'declareCashPayment':
-          return _rpc('declare_cash_payment', {
+          return await _rpc('declare_cash_payment', {
             'p_mission_id': payload['missionId'],
           });
         case 'rateMission':
-          return _rpc('rate_mission', {
+          return await _rpc('rate_mission', {
             'p_mission_id': payload['missionId'],
             'p_rating': payload['rating'],
             'p_review': payload['review'],
           });
         case 'validateTechnician':
-          return _rpc('validate_technician', {
+          return await _rpc('validate_technician', {
             'p_uid': payload['uid'],
             'p_approved': payload['approved'] == true,
             'p_note': payload['note'],
           });
         case 'setUserBlocked':
-          return _rpc('set_user_blocked', {
+          return await _rpc('set_user_blocked', {
             'p_uid': payload['uid'],
             'p_blocked': payload['blocked'] == true,
           });
         case 'claimAdmin':
-          return _rpc('claim_admin', const {});
+          return await _rpc('claim_admin', const {});
         case 'sendPush':
-          return _function('dispatch-push', payload);
+          return await _function('dispatch-push', payload);
         default:
           throw AppException('Opération inconnue.');
       }

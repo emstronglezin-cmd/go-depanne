@@ -34,13 +34,14 @@ class TechnicianService {
     final tech = _db.from('technicians').stream(primaryKey: ['id']).eq('id', uid);
     final mine = _db.auth.currentUser?.id == uid;
     if (!mine) {
-      return tech.map((rows) {
+      yield* tech.map((rows) {
         if (rows.isEmpty) return null;
         return TechnicianProfile.fromRow(Map<String, dynamic>.from(rows.first));
       });
+      return;
     }
     final priv = _db.from('technician_private').stream(primaryKey: ['id']).eq('id', uid);
-    return Stream.multi((controller) {
+    yield* Stream.multi((controller) {
       List<Map<String, dynamic>>? techRows;
       List<Map<String, dynamic>>? privRows;
       void emit() {

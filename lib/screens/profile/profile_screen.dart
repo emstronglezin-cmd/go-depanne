@@ -182,6 +182,7 @@ class ProfileScreen extends StatelessWidget {
       final file = await storage.pickImage(camera: camera);
       if (file == null || !context.mounted) return;
       final bytes = await file.readAsBytes();
+      if (!context.mounted) return;
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
