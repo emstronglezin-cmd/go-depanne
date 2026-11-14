@@ -428,7 +428,7 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   String _role = 'client';
-  String _city = AppConfig.defaultCity;
+  final String _city = AppConfig.defaultCity;
   bool _loading = false;
 
   @override

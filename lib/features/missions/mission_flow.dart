@@ -54,7 +54,7 @@ class _CreateMissionPageState extends State<CreateMissionPage> {
     showNotice(context, 'Position récupérée.');
   }
 
-  Future<void> _photo() async {
+  Future<void> _pickPhoto() async {
     final storage = context.read<StorageService>();
     try {
       final file = await storage.pickImage();
@@ -151,7 +151,7 @@ class _CreateMissionPageState extends State<CreateMissionPage> {
             label: _photo == null ? 'Ajouter une photo' : 'Photo ajoutée',
             secondary: true,
             icon: Icons.photo_outlined,
-            onPressed: _photo,
+            onPressed: _pickPhoto,
           ),
           const SizedBox(height: 12),
           Text('Prix indicatif : $_price F CFA'),

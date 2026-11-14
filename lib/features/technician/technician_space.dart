@@ -111,6 +111,7 @@ class TechnicianHomePage extends StatelessWidget {
                             value: tech.zoneRadiusKm.clamp(1, 80).toDouble(),
                             min: 1,
                             max: 80,
+                            onChanged: (value) {},
                             onChangeEnd: (value) async {
                               if (tech.lat == null || tech.lng == null) {
                                 if (context.mounted) {
