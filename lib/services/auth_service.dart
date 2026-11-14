@@ -272,7 +272,7 @@ class AuthService {
 
   Future<void> updatePhoto(String uid, String url) {
     if (_local) return LocalStore.instance.updatePhoto(uid, url);
-    return _db.from('profiles').update({'photo_url': url}).eq('id', uid);
+    return _db.from('profiles').update({'photo_url': url.isEmpty ? null : url}).eq('id', uid);
   }
 
   Future<void> updateLocation(

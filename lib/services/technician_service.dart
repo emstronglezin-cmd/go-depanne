@@ -191,7 +191,7 @@ class TechnicianService {
 
   Future<void> setPhoto(String uid, String url) {
     if (_local) return LocalStore.instance.mergeTechnician(uid, {'photoUrl': url});
-    return _db.from('technicians').update({'photo_url': url}).eq('id', uid);
+    return _db.from('technicians').update({'photo_url': url.isEmpty ? null : url}).eq('id', uid);
   }
 
   Future<void> saveIdentityPath(String uid, String path) async {

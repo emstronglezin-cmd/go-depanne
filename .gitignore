@@ -33,6 +33,9 @@ functions/.env.*
 .env
 .env.*
 
+# Build artifacts
+dist/
+
 # Misc
 .DS_Store
 *.log

@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import 'core/theme.dart';
+import 'app/theme/app_theme.dart';
+import 'features/admin/admin_space.dart';
+import 'features/authentication/auth_flow.dart';
+import 'features/client/client_space.dart';
+import 'features/missions/mission_flow.dart';
+import 'features/technician/technician_space.dart';
 import 'models/app_notice.dart';
 import 'providers/auth_provider.dart';
-import 'screens/admin/admin_shell.dart';
-import 'screens/auth/complete_profile_screen.dart';
-import 'screens/auth/welcome_screen.dart';
-import 'screens/client/client_shell.dart';
-import 'screens/mission/mission_detail_screen.dart';
-import 'screens/technician/technician_shell.dart';
 import 'services/notification_service.dart';
+import 'shared/widgets/kit.dart';
 
 class GoDepanneApp extends StatefulWidget {
   const GoDepanneApp({super.key});
@@ -44,15 +44,13 @@ class _GoDepanneAppState extends State<GoDepanneApp> {
             ? null
             : SnackBarAction(
                 label: 'Ouvrir',
-                onPressed: () => _openMission(notice.missionId!),
+                onPressed: () {
+                  _navigatorKey.currentState?.push(
+                    MaterialPageRoute(builder: (_) => MissionDetailPage(missionId: notice.missionId!)),
+                  );
+                },
               ),
       ),
-    );
-  }
-
-  void _openMission(String id) {
-    _navigatorKey.currentState?.push(
-      MaterialPageRoute(builder: (_) => MissionDetailScreen(missionId: id)),
     );
   }
 
@@ -64,36 +62,30 @@ class _GoDepanneAppState extends State<GoDepanneApp> {
       title: 'Go Dépanne',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: const _Gate(),
+      home: const SessionGate(),
     );
   }
 }
 
-class _Gate extends StatelessWidget {
-  const _Gate();
+class SessionGate extends StatelessWidget {
+  const SessionGate({super.key});
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     if (auth.loading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator(color: AppColors.forest)),
-      );
+      return const Scaffold(backgroundColor: AppColors.night, body: LoadingCenter());
     }
-    if (auth.user == null && auth.needsProfile) {
-      return const CompleteProfileScreen();
-    }
+    if (auth.user == null && auth.needsProfile) return const CompleteProfilePage();
     final user = auth.user;
-    if (user == null) return const WelcomeScreen();
-    if (user.blocked) {
-      return const _BlockedScreen();
-    }
+    if (user == null) return const WelcomePage();
+    if (user.blocked) return const _BlockedPage();
     if (auth.pendingMissionId != null) {
       final id = auth.pendingMissionId!;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         auth.consumeMissionDeepLink();
         Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => MissionDetailScreen(missionId: id)),
+          MaterialPageRoute(builder: (_) => MissionDetailPage(missionId: id)),
         );
       });
     }
@@ -103,8 +95,8 @@ class _Gate extends StatelessWidget {
   }
 }
 
-class _BlockedScreen extends StatelessWidget {
-  const _BlockedScreen();
+class _BlockedPage extends StatelessWidget {
+  const _BlockedPage();
 
   @override
   Widget build(BuildContext context) {
@@ -117,20 +109,17 @@ class _BlockedScreen extends StatelessWidget {
             children: [
               const Icon(Icons.block_rounded, size: 48, color: AppColors.danger),
               const SizedBox(height: 16),
-              const Text(
-                'Compte suspendu',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
-              ),
+              const Text('Compte suspendu', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               const Text(
-                'Ce compte a été bloqué par l’administration Go Dépanne. Écrivez à support@godepanne.bf si vous pensez qu’il s’agit d’une erreur.',
+                'Ce compte a été bloqué. Écrivez à support@godepanne.bf si vous pensez qu’il s’agit d’une erreur.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.muted, height: 1.4),
               ),
               const SizedBox(height: 24),
-              TextButton(
+              PrimaryButton(
+                label: 'Se déconnecter',
                 onPressed: () => context.read<AuthProvider>().signOut(),
-                child: const Text('Se déconnecter'),
               ),
             ],
           ),
