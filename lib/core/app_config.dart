@@ -14,8 +14,8 @@ class AppConfig {
   static const androidPackage = 'com.godepanne.app';
   static const iosBundleId = 'com.godepanne.app';
 
-  static const commissionRate = 0.10;
-  static const premiumCommissionRate = 0.07;
+  static const commissionRate = 0.05;
+  static const premiumCommissionRate = 0.03;
   static const premiumPrice = 5000;
   static const boostPrice = 2000;
   static const boostDays = 7;
@@ -23,6 +23,9 @@ class AppConfig {
   static const minPayment = 100;
   static const maxZoneKm = 80.0;
   static const debtLimit = 15000;
+
+  static const cguVersion = '2026-11-26';
+  static const cguDateLabel = '26 novembre 2026';
 
   static const playPremiumProduct = 'godepanne_premium_monthly';
   static const playBoostProduct = 'godepanne_boost_7d';

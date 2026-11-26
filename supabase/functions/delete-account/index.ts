@@ -4,12 +4,38 @@ const cors = {
   "Content-Type": "application/json",
 };
 
-function env(name) {
+function env(name: string) {
   return Deno.env.get(name) || "";
 }
 
-function fail(status, message) {
+function fail(status: number, message: string) {
   return new Response(JSON.stringify({ message }), { status, headers: cors });
+}
+
+async function deleteBucketPrefix(bucket: string, uid: string, key: string) {
+  const base = env("SUPABASE_URL");
+  const headers = {
+    apikey: key,
+    Authorization: `Bearer ${key}`,
+    "Content-Type": "application/json",
+  };
+  const listRes = await fetch(`${base}/storage/v1/object/list/${bucket}`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ prefix: `${uid}/`, limit: 100 }),
+  });
+  const items = listRes.ok ? await listRes.json().catch(() => []) : [];
+  const paths = Array.isArray(items)
+    ? items
+        .filter((item: { name?: string; id?: string | null }) => item?.name && !String(item.name).endsWith("/"))
+        .map((item: { name?: string }) => `${uid}/${item.name}`)
+    : [];
+  if (paths.length === 0) return;
+  await fetch(`${base}/storage/v1/object/${bucket}`, {
+    method: "DELETE",
+    headers,
+    body: JSON.stringify({ prefixes: paths }),
+  }).catch(() => null);
 }
 
 Deno.serve(async (req) => {
@@ -29,11 +55,13 @@ Deno.serve(async (req) => {
     "Content-Type": "application/json",
     Prefer: "return=minimal",
   };
-  const patch = (table, body) => fetch(`${env("SUPABASE_URL")}/rest/v1/${table}?id=eq.${user.id}`, {
-    method: "PATCH",
-    headers,
-    body: JSON.stringify(body),
-  });
+  const patch = (table: string, body: Record<string, unknown>) =>
+    fetch(`${env("SUPABASE_URL")}/rest/v1/${table}?id=eq.${user.id}`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify(body),
+    });
+
   await patch("profiles", {
     name: "Compte supprime",
     email: null,
@@ -53,17 +81,19 @@ Deno.serve(async (req) => {
     payout_phone: null,
     payout_network: null,
     id_document_path: null,
+    id_document_front_path: null,
+    id_document_back_path: null,
+    kyc_front_mime: null,
+    kyc_back_mime: null,
   });
-  await fetch(`${env("SUPABASE_URL")}/storage/v1/object/kyc`, {
+  await fetch(`${env("SUPABASE_URL")}/rest/v1/device_tokens?user_id=eq.${user.id}`, {
     method: "DELETE",
     headers,
-    body: JSON.stringify([`${user.id}/identity.jpg`]),
   });
-  await fetch(`${env("SUPABASE_URL")}/storage/v1/object/avatars`, {
-    method: "DELETE",
-    headers,
-    body: JSON.stringify([`${user.id}/avatar.jpg`]),
-  });
+
+  await deleteBucketPrefix("kyc", user.id, key);
+  await deleteBucketPrefix("avatars", user.id, key);
+
   const deleted = await fetch(`${env("SUPABASE_URL")}/auth/v1/admin/users/${user.id}`, {
     method: "DELETE",
     headers: { apikey: key, Authorization: `Bearer ${key}` },

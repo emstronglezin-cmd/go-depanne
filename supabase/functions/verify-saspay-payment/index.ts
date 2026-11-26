@@ -1,19 +1,20 @@
-
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Content-Type": "application/json",
 };
-function ok(body, status = 200) {
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function ok(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: cors });
 }
-function fail(status, message) {
+function fail(status: number, message: string) {
   return new Response(JSON.stringify({ message }), { status, headers: cors });
 }
-function env(name) {
+function env(name: string) {
   return Deno.env.get(name) || "";
 }
-async function requireUser(req) {
+async function requireUser(req: Request) {
   const response = await fetch(`${env("SUPABASE_URL")}/auth/v1/user`, {
     headers: {
       Authorization: req.headers.get("Authorization") || "",
@@ -21,13 +22,13 @@ async function requireUser(req) {
     },
   });
   if (!response.ok) {
-    const error = new Error("Connectez-vous pour continuer.");
+    const error = new Error("Connectez-vous pour continuer.") as Error & { status?: number };
     error.status = 401;
     throw error;
   }
   return response.json();
 }
-async function rest(path, method, body) {
+async function rest(path: string, method: string, body?: unknown) {
   const response = await fetch(`${env("SUPABASE_URL")}/rest/v1/${path}`, {
     method,
     headers: {
@@ -41,52 +42,32 @@ async function rest(path, method, body) {
   const text = await response.text();
   const data = text ? JSON.parse(text) : null;
   if (!response.ok) {
-    const error = new Error(data?.message || "Erreur base.");
+    const error = new Error(data?.message || "Erreur base.") as Error & { status?: number };
     error.status = response.status;
     throw error;
   }
   return data;
 }
-async function saspay(apiKey, method, path, body, idempotencyKey) {
+async function saspay(apiKey: string, method: string, path: string) {
   const base = env("SASPAY_BASE_URL") || "https://api.saspay.me/api/v1";
-  const headers = { Authorization: `Bearer ${apiKey}`, Accept: "application/json" };
-  if (body) headers["Content-Type"] = "application/json";
-  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
   const response = await fetch(`${base}${path}`, {
     method,
-    headers,
-    body: body ? JSON.stringify(body) : undefined,
+    headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json" },
   });
   const text = await response.text();
-  let json = {};
+  let json: Record<string, unknown> = {};
   try { json = text ? JSON.parse(text) : {}; } catch { json = { message: text }; }
-  const data = json && json.data && json.success !== false ? json.data : (json || {});
+  const data = (json && json.data && json.success !== false ? json.data : (json || {})) as Record<string, unknown>;
   if (!response.ok || json.success === false) {
-    const errBody = json.error || data || json;
+    const errBody = (json.error || data || json) as Record<string, unknown>;
     const message = errBody.detail || errBody.message || json.message || "SasPay a refuse l'operation.";
-    const error = new Error(typeof message === "string" ? message : "SasPay a refuse l'operation.");
-    error.code = String(errBody.code || json.code || "saspay_error");
+    const error = new Error(typeof message === "string" ? message : "SasPay a refuse l'operation.") as Error & { status?: number };
     error.status = response.status || 400;
     throw error;
   }
   return data;
 }
-function commissionOf(amount, rate) {
-  const value = Number(amount);
-  const ratio = Number(rate);
-  if (!Number.isFinite(value) || !Number.isFinite(ratio) || value <= 0 || ratio <= 0) return 0;
-  return Math.round(value * ratio);
-}
-function toSaspayAmount(amount) {
-  const value = Math.round(Number(amount));
-  if (!Number.isFinite(value) || value < 100) {
-    const error = new Error("Montant trop faible pour SasPay.");
-    error.status = 400;
-    throw error;
-  }
-  return `${value}.00`;
-}
-function parseAmount(raw) {
+function parseAmount(raw: unknown) {
   const value = Number(raw);
   return Number.isFinite(value) ? Math.round(value) : 0;
 }
@@ -96,7 +77,7 @@ Deno.serve(async (req) => {
   try {
     const user = await requireUser(req);
     const body = await req.json().catch(() => ({}));
-    if (!body.paymentId) return fail(400, "Paiement manquant.");
+    if (!UUID_RE.test(String(body.paymentId || ""))) return fail(400, "Paiement manquant ou invalide.");
     const key = env("SASPAY_API_KEY");
     if (!key) return fail(412, "Cle SasPay absente du serveur.");
     const payment = (await rest(`payments?id=eq.${body.paymentId}&select=*`, "GET"))?.[0];
@@ -104,34 +85,63 @@ Deno.serve(async (req) => {
     const profile = (await rest(`profiles?id=eq.${user.id}&select=role,blocked`, "GET"))?.[0];
     const adminUser = profile?.role === "admin" && profile?.blocked !== true;
     if (payment.uid !== user.id && !adminUser) return fail(403, "Ce paiement ne vous appartient pas.");
+
+    if (payment.status === "SUCCESS") {
+      return ok({ paid: true, status: "SUCCESS", amount: payment.amount, type: payment.type });
+    }
+
     const verified = await verifyStored(key, payment);
+    const remoteStatus = String(verified.transaction_status || verified.status || "PENDING").toUpperCase();
     const seen = parseAmount(verified.requested_amount || verified.amount || verified.net_amount);
-    const success = String(verified.status || verified.transaction_status || "").toUpperCase() === "SUCCESS" && seen >= payment.amount;
+    const success = remoteStatus === "SUCCESS" && seen >= payment.amount;
+
+    if (verified.transaction_id && !payment.saspay_payment_id) {
+      await rest(`payments?id=eq.${payment.id}`, "PATCH", {
+        saspay_payment_id: String(verified.transaction_id),
+      });
+    }
+
     if (success) {
       await rest("rpc/apply_payment_success", "POST", {
         p_payment_id: payment.id,
         p_status: "SUCCESS",
         p_amount: seen,
         p_reference: verified.reference || null,
-        p_saspay_id: verified.id || payment.saspay_payment_id,
+        p_saspay_id: verified.id || verified.transaction_id || payment.saspay_payment_id,
+      });
+      return ok({ paid: true, status: "SUCCESS", amount: payment.amount, type: payment.type });
+    }
+
+    if (["FAILED", "CANCELLED", "EXPIRED"].includes(remoteStatus) && payment.status === "PENDING") {
+      await rest(`payments?id=eq.${payment.id}`, "PATCH", {
+        status: "FAILED",
+        error: `Statut SasPay : ${remoteStatus}`,
       });
     }
-    return ok({ paid: success, status: verified.status || verified.transaction_status || "PENDING" });
+
+    return ok({ paid: false, status: remoteStatus, amount: payment.amount, type: payment.type });
   } catch (error) {
-    return fail(error.status || 500, error.message || "Verification impossible.");
+    const err = error as Error & { status?: number };
+    return fail(err.status || 500, err.message || "Verification impossible.");
   }
 });
-async function verifyStored(key, payment) {
-  if (payment.saspay_payment_id) return saspay(key, "GET", `/payments/${payment.saspay_payment_id}/verify/`);
-  if (payment.saspay_session_id) {
-    const status = await saspay(key, "GET", `/checkout-sessions/${payment.saspay_session_id}/status/`);
-    if (status.transaction_id && String(status.transaction_status).toUpperCase() === "SUCCESS") {
-      const verified = await saspay(key, "GET", `/payments/${status.transaction_id}/verify/`);
-      return { ...verified, id: verified.id || status.transaction_id };
-    }
-    return status;
+
+async function verifyStored(key: string, payment: Record<string, unknown>) {
+  if (payment.saspay_payment_id) {
+    return saspay(key, "GET", `/payments/${payment.saspay_payment_id}/verify/`);
   }
-  const error = new Error("Aucun identifiant SasPay a verifier.");
+  if (payment.saspay_session_id) {
+    const session = await saspay(key, "GET", `/checkout-sessions/${payment.saspay_session_id}/status/`);
+    if (session.transaction_id) {
+      const txStatus = String(session.transaction_status || "").toUpperCase();
+      if (txStatus === "SUCCESS" || txStatus === "FAILED" || txStatus === "CANCELLED") {
+        const verified = await saspay(key, "GET", `/payments/${session.transaction_id}/verify/`);
+        return { ...verified, id: verified.id || session.transaction_id, transaction_id: session.transaction_id };
+      }
+    }
+    return session;
+  }
+  const error = new Error("Aucun identifiant SasPay a verifier.") as Error & { status?: number };
   error.status = 412;
   throw error;
 }

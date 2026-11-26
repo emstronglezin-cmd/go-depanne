@@ -1,30 +1,22 @@
 # Paiement SasPay — Go Dépanne
 
-L’application ne parle jamais directement à SasPay. Elle appelle les fonctions Supabase. Le montant est calculé sur le serveur à partir de la mission ou des réglages. Un retour de page n’est pas une preuve de paiement.
+L’application mobile et le portail web dépanneur (`https://go-depanne-espace.vercel.app/`) appellent exclusivement les Edge Functions Supabase. Le montant est calculé côté serveur à partir de la mission ou des paramètres `public.settings`. Un retour d’URL ne constitue jamais une preuve de paiement.
 
-## Secrets
+## Règle de conformité stores
+- **Missions physiques & règlement des commissions dues (`mission`, `commission_settlement`)** : payables via SasPay (Checkout hébergé ou Softpay Mobile Money) dans l’application mobile et sur le portail web.
+- **Options numériques (`subscription` Premium, `boost` Mise en avant)** : lorsque `settings.allow_in_app_digital_saspay` vaut `false` (valeur par défaut conforme Google Play & App Store), les Edge Functions autorisent leur création uniquement depuis `https://go-depanne-espace.vercel.app/` (`source: 'web_portal'`).
 
-Dans le tableau Supabase du projet `ymrrjhxzuvjpgnjebnnm`, Edge Functions, Secrets :
-
-- `SASPAY_API_KEY` : clé secrète du marchand, `sk_live_...` ou `sk_test_...`. C’est le seul secret marchand exigé par l’API, en-tête `Authorization: Bearer`. Jamais dans l’APK.
-- `SASPAY_WEBHOOK_SECRET` : secret HMAC. La fonction vérifie `X-Webhook-Signature` sur `horodatage.corps`, en-tête `X-Webhook-Timestamp`.
-- `SASPAY_BASE_URL` : optionnel. Défaut documenté `https://api.saspay.me/api/v1`.
-
-Aucune autre variable SasPay n’est lue. `Idempotency-Key` est généré par le serveur pour Softpay. Ce n’est pas un secret. Le checkout hébergé ne le prend pas en charge : un second appel crée une autre session, donc le serveur refuse un second paiement ouvert pour la même mission.
-
-Sans `SASPAY_API_KEY`, les fonctions répondent 412. Elles ne marquent jamais un paiement réussi.
+## Secrets Supabase (`ymrrjhxzuvjpgnjebnnm`)
+- `SASPAY_API_KEY` : clé secrète SasPay (`sk_live_...` en production), utilisée uniquement côté serveur.
+- `SASPAY_WEBHOOK_SECRET` : secret HMAC vérifiant `X-Webhook-Signature` sur `horodatage.corps` (`X-Webhook-Timestamp`, tolérance 5 minutes).
+- `SASPAY_BASE_URL` : optionnel (défaut `https://api.saspay.me/api/v1`).
 
 ## Webhook
+- URL : `https://ymrrjhxzuvjpgnjebnnm.supabase.co/functions/v1/saspay-webhook`
+- `verify_jwt` est désactivé pour recevoir les requêtes SasPay signées.
+- Chaque événement `transaction.success` est revérifié auprès de `GET /payments/{id}/verify/` avant l’exécution transactionnelle de `apply_payment_success` (mise à jour mission / dette / avantage + écriture immuable dans `financial_ledger`).
 
-URL : `https://ymrrjhxzuvjpgnjebnnm.supabase.co/functions/v1/saspay-webhook`
-
-La vérification JWT Supabase est désactivée sur cette fonction, parce que SasPay n’envoie pas de jeton Supabase. Une signature absente, fausse ou plus vieille que 5 minutes est refusée. Un événement `transaction.success` est ensuite revérifié par `GET /payments/{id}/verify/` avant d’être enregistré. Le montant confirmé doit être au moins égal au montant calculé par le serveur.
-
-## Test réel
-
-1. Ajoutez `SASPAY_API_KEY` et `SASPAY_WEBHOOK_SECRET`. Aucune modification de l’application n’est nécessaire.
-2. Terminez une mission réelle.
-3. Lancez le paiement dans l’application. Le réseau vient de SasPay, pas d’une liste inventée.
-4. Payez sur ce réseau.
-5. L’application appelle `verify-saspay-payment`. Le statut payé n’apparaît qu’après `SUCCESS` et un montant suffisant.
-6. Si Orange Money Burkina Faso demande un OTP, l’application appelle `confirm-saspay-otp`. Ce n’est pas encore une preuve : il faut ensuite vérifier le statut.
+## Vérification d’un paiement
+1. L’app ou le portail appelle `create-saspay-payment` (avec `idempotencyKey` pour éviter les doubles facturations).
+2. En mode Softpay avec OTP (ex. Orange Money BF), l’utilisateur saisit son code via `confirm-saspay-otp`, puis `verify-saspay-payment` vérifie le statut final `SUCCESS`.
+3. En mode Checkout hébergé, la page SasPay redirige vers `return_url` et `verify-saspay-payment` persiste l’ID de paiement puis confirme la transaction avant toute activation.

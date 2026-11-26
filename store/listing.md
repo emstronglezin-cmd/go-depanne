@@ -7,36 +7,37 @@ Go Dépanne
 Dépanneur proche, Burkina Faso
 
 ## Courte description
-Trouvez un électricien, un plombier ou un mécanicien proche, ou recevez des demandes si vous êtes dépanneur.
+Trouvez un électricien, un plombier ou un mécanicien vérifié au Burkina Faso, ou recevez des demandes en tant que dépanneur.
 
 ## Description
-Go Dépanne relie les habitants du Burkina Faso à des dépanneurs vérifiés.
+Go Dépanne met en relation les habitants du Burkina Faso avec des dépanneurs vérifiés (électricité, plomberie, mécanique, climatisation, informatique et autres dépannages).
 
-Clients :
-- choisissez électricité, plomberie, mécanique, climatisation, informatique ou un autre métier ;
-- voyez les professionnels proches et leur prix indicatif ;
-- envoyez une demande, discutez, payez en Mobile Money ou en espèces ;
-- notez l’intervention.
+Pour les clients :
+- choisissez votre métier et décrivez votre panne avec photo et adresse ;
+- consultez les dépanneurs disponibles autour de vous et leur tarif indicatif ;
+- discutez dans l’application après acceptation et suivez l’avancée de l’intervention ;
+- réglez la prestation physique en Mobile Money via SasPay ou en espèces sur place ;
+- évaluez l’intervention ou signalez un litige si nécessaire.
 
-Dépanneurs :
-- envoyez votre pièce d’identité ;
-- définissez votre zone et votre disponibilité ;
-- acceptez ou refusez une mission ;
-- suivez vos revenus et la commission.
+Pour les dépanneurs :
+- faites vérifier votre identité avec pièce officielle recto et verso ;
+- définissez votre rayon d’intervention, vos tarifs indicatifs et votre disponibilité ;
+- acceptez ou refusez les demandes compatibles avec vos métiers ;
+- suivez vos revenus nets, vos commissions (5 % standard, 3 % avec offre pro) et réglez votre solde en toute transparence.
 
-Le paiement d’une intervention physique peut se faire par Orange Money ou Moov Money via SasPay, ou directement hors application. Go Dépanne ne stocke pas votre code Mobile Money.
+Le paiement d’une intervention physique peut se faire par Mobile Money (Orange Money, Moov Money, Telecel Money via SasPay) ou en espèces. Go Dépanne ne stocke jamais votre code PIN Mobile Money.
 
 ## Catégorie
 Outils ou Style de vie
 
 ## Public
-Tout public. Pas de contenu destiné aux enfants. L’inscription est réservée aux personnes en âge de contracter.
+Tout public. Pas de contenu destiné aux enfants. L’inscription est réservée aux personnes majeures en âge de contracter.
 
-## Données
-Compte, téléphone, position approximative, photos facultatives, pièce d’identité des dépanneurs, messages, références de paiement. Suppression du compte dans Profil.
+## Données & suppression
+Compte, téléphone, ville, localisation avec consentement, pièce d’identité recto/verso des dépanneurs (stockage privé), missions, messages et références de paiement. Suppression complète du compte et des pièces depuis Profil → Supprimer le compte.
+
+## Politique de confidentialité
+https://go-depanne-privacy.vercel.app/
 
 ## Contact
 support@godepanne.bf
-
-## Notes de version 1.0.0
-Première version : demandes, carte, chat, validation des dépanneurs, paiement Mobile Money et espèces.

@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/app_exception.dart';
 import '../core/backend_gate.dart';
+import '../models/financial_models.dart';
+import '../models/monetization_settings.dart';
 import '../models/technician_profile.dart';
 import 'local_store.dart';
 
@@ -92,15 +95,93 @@ class TechnicianService {
     if (_local) return LocalStore.instance.watch(LocalStore.instance.pendingTechnicians);
     return _db.from('technicians').stream(primaryKey: ['id']).map((rows) {
       return rows
-          .where((row) => row['verification_status'] == 'pending')
+          .where((row) =>
+              row['verification_status'] == 'pending' ||
+              row['verification_status'] == 'under_review')
           .map((row) => TechnicianProfile.fromRow(Map<String, dynamic>.from(row)))
           .toList();
     });
   }
 
-  Future<void> setAvailability(String uid, bool available) {
-    if (_local) return LocalStore.instance.mergeTechnician(uid, {'available': available});
-    return _db.from('technicians').update({'available': available}).eq('id', uid);
+  Stream<MonetizationSettings> watchSettings() {
+    if (_local) return LocalStore.instance.watch(LocalStore.instance.settings);
+    return _db.from('settings').stream(primaryKey: ['id']).eq('id', 'monetization').map((rows) {
+      if (rows.isEmpty) return const MonetizationSettings();
+      return MonetizationSettings.fromRow(Map<String, dynamic>.from(rows.first));
+    });
+  }
+
+  Stream<List<KycReviewEntry>> watchKycReviews(String uid) {
+    if (_local) return LocalStore.instance.watch(() => LocalStore.instance.kycReviews(uid));
+    return _db
+        .from('kyc_reviews')
+        .stream(primaryKey: ['id'])
+        .eq('technician_id', uid)
+        .map((rows) {
+          final items = rows
+              .map((r) => KycReviewEntry.fromRow(Map<String, dynamic>.from(r)))
+              .toList();
+          items.sort((a, b) => (b.createdAt ?? DateTime(2000))
+              .compareTo(a.createdAt ?? DateTime(2000)));
+          return items;
+        });
+  }
+
+  Stream<List<TechnicianEntitlement>> watchEntitlements(String uid) {
+    if (_local) return LocalStore.instance.watch(() => LocalStore.instance.entitlements(uid));
+    return _db
+        .from('technician_entitlements')
+        .stream(primaryKey: ['id'])
+        .eq('technician_id', uid)
+        .map((rows) {
+          final items = rows
+              .map((r) => TechnicianEntitlement.fromRow(Map<String, dynamic>.from(r)))
+              .toList();
+          items.sort((a, b) => (b.createdAt ?? DateTime(2000))
+              .compareTo(a.createdAt ?? DateTime(2000)));
+          return items;
+        });
+  }
+
+  Stream<List<FinancialLedgerEntry>> watchLedger(String uid) {
+    if (_local) return LocalStore.instance.watch(() => LocalStore.instance.ledger(technicianId: uid));
+    return _db
+        .from('financial_ledger')
+        .stream(primaryKey: ['id'])
+        .eq('technician_id', uid)
+        .map((rows) {
+          final items = rows
+              .map((r) => FinancialLedgerEntry.fromRow(Map<String, dynamic>.from(r)))
+              .toList();
+          items.sort((a, b) => (b.createdAt ?? DateTime(2000))
+              .compareTo(a.createdAt ?? DateTime(2000)));
+          return items;
+        });
+  }
+
+  Stream<List<MissionDispute>> watchMissionDisputes(String missionId) {
+    if (_local) {
+      return LocalStore.instance.watch(() => LocalStore.instance.disputes(missionId: missionId));
+    }
+    return _db
+        .from('mission_disputes')
+        .stream(primaryKey: ['id'])
+        .eq('mission_id', missionId)
+        .map((rows) => rows
+            .map((r) => MissionDispute.fromRow(Map<String, dynamic>.from(r)))
+            .toList());
+  }
+
+  Future<void> setAvailability(String uid, bool available) async {
+    if (_local) {
+      await LocalStore.instance.mergeTechnician(uid, {'available': available});
+      return;
+    }
+    try {
+      await _db.from('technicians').update({'available': available}).eq('id', uid);
+    } on PostgrestException catch (e) {
+      throw AppException(e.message);
+    }
   }
 
   Future<void> updateZone({
@@ -109,21 +190,26 @@ class TechnicianService {
     required double lat,
     required double lng,
     required String city,
-  }) {
+  }) async {
     if (_local) {
-      return LocalStore.instance.mergeTechnician(uid, {
+      await LocalStore.instance.mergeTechnician(uid, {
         'zoneRadiusKm': radiusKm,
         'lat': lat,
         'lng': lng,
         'city': city,
       });
+      return;
     }
-    return _db.from('technicians').update({
-      'zone_radius_km': radiusKm,
-      'lat': lat,
-      'lng': lng,
-      'city': city,
-    }).eq('id', uid);
+    try {
+      await _db.from('technicians').update({
+        'zone_radius_km': radiusKm,
+        'lat': lat,
+        'lng': lng,
+        'city': city,
+      }).eq('id', uid);
+    } on PostgrestException catch (e) {
+      throw AppException(e.message);
+    }
   }
 
   Future<void> updateProfileFields({
@@ -162,7 +248,7 @@ class TechnicianService {
     String? payoutNetwork,
   }) async {
     if (_local) {
-      return LocalStore.instance.mergeTechnician(uid, {
+      await LocalStore.instance.mergeTechnician(uid, {
         'name': name,
         'bio': bio,
         'services': services,
@@ -172,6 +258,7 @@ class TechnicianService {
         if (payoutPhone != null) 'payoutPhone': payoutPhone,
         if (payoutNetwork != null) 'payoutNetwork': payoutNetwork,
       });
+      return;
     }
     await _db.from('technicians').update({
       'name': name,
@@ -192,16 +279,5 @@ class TechnicianService {
   Future<void> setPhoto(String uid, String url) {
     if (_local) return LocalStore.instance.mergeTechnician(uid, {'photoUrl': url});
     return _db.from('technicians').update({'photo_url': url.isEmpty ? null : url}).eq('id', uid);
-  }
-
-  Future<void> saveIdentityPath(String uid, String path) async {
-    if (_local) {
-      return LocalStore.instance.mergeTechnician(uid, {
-        'idDocumentPath': path,
-        'verificationStatus': 'pending',
-        'verified': false,
-      });
-    }
-    await _db.rpc('submit_kyc', params: {'p_path': path});
   }
 }

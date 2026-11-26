@@ -1,6 +1,6 @@
 import 'app_config.dart';
 
-/// Commission arrondie au franc CFA. Même formule que functions/money.js.
+/// Commission arrondie au franc CFA. Même formule que SQL commission_of et Edge Functions.
 int commissionOf(int amount, double rate) {
   if (amount <= 0 || rate <= 0) return 0;
   return (amount * rate).round();
@@ -22,7 +22,14 @@ String formatFcfa(int amount) {
   return '${negative ? '-' : ''}$buffer\u00a0F\u00a0CFA';
 }
 
-String formatRate(double rate) => '${(rate * 100).round()} %';
+String formatRate(double rate) {
+  final pct = rate * 100;
+  final rounded = pct.roundToDouble();
+  if ((pct - rounded).abs() < 0.05) {
+    return '${rounded.toInt()} %';
+  }
+  return '${pct.toStringAsFixed(1).replaceAll('.', ',')} %';
+}
 
 String saspayAmount(int amount) {
   if (amount < AppConfig.minPayment) {

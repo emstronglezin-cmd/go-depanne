@@ -7,12 +7,16 @@ import '../../app/theme/app_theme.dart';
 import '../../core/catalog.dart';
 import '../../core/formatters.dart';
 import '../../core/money.dart';
+import '../../models/financial_models.dart';
 import '../../models/mission.dart';
+import '../../models/monetization_settings.dart';
+import '../../models/technician_profile.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/location_provider.dart';
 import '../../services/functions_client.dart';
 import '../../services/mission_service.dart';
 import '../../services/storage_service.dart';
+import '../../services/technician_service.dart';
 import '../../shared/widgets/kit.dart';
 import '../payments/payment_flow.dart';
 
@@ -145,7 +149,12 @@ class _CreateMissionPageState extends State<CreateMissionPage> {
             decoration: const InputDecoration(labelText: 'Adresse ou repère'),
           ),
           const SizedBox(height: 8),
-          PrimaryButton(label: 'Utiliser ma position', secondary: true, icon: Icons.my_location, onPressed: _locate),
+          PrimaryButton(
+            label: 'Utiliser ma position',
+            secondary: true,
+            icon: Icons.my_location,
+            onPressed: _locate,
+          ),
           const SizedBox(height: 8),
           PrimaryButton(
             label: _photo == null ? 'Ajouter une photo' : 'Photo ajoutée',
@@ -154,7 +163,7 @@ class _CreateMissionPageState extends State<CreateMissionPage> {
             onPressed: _pickPhoto,
           ),
           const SizedBox(height: 12),
-          Text('Prix indicatif : $_price F CFA'),
+          Text('Prix indicatif : ${formatFcfa(_price)}'),
           Slider(
             value: _price.toDouble(),
             min: 1000,
@@ -179,113 +188,337 @@ class MissionDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().user;
-    return StreamBuilder(
-      stream: context.read<MissionService>().watchOne(missionId),
-      builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-          return const Scaffold(body: LoadingCenter());
-        }
-        final mission = snap.data;
-        if (mission == null) {
-          return Scaffold(
-            appBar: AppBar(title: const Text('Mission')),
-            body: const EmptyState(
-              title: 'Mission introuvable',
-              body: 'Elle n’existe plus, ou vous n’êtes pas autorisé à la voir.',
-            ),
-          );
-        }
-        final service = serviceById(mission.serviceType);
-        final isClient = user?.id == mission.clientId;
-        final isAssigned = user?.id == mission.technicianId;
-        return Scaffold(
-          appBar: AppBar(title: Text(service.label)),
-          body: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-            children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  StatusPill(label: missionStatusLabel(mission.status), tone: mission.isActive ? 'live' : 'neutral'),
-                  StatusPill(label: paymentStatusLabel(mission.paymentStatus)),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text(mission.description, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.3)),
-              const SizedBox(height: 8),
-              Text('${mission.address} · ${mission.city}', style: const TextStyle(color: AppColors.muted)),
-              Text(formatWhen(mission.createdAt), style: const TextStyle(color: AppColors.muted, fontSize: 13)),
-              const SizedBox(height: 14),
-              SoftCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Montant', style: TextStyle(color: AppColors.muted)),
-                    PriceLabel(mission.billablePrice, size: 28),
-                    Text(
-                      'Commission affichée : ${formatFcfa(mission.commissionAmount == 0 ? commissionOf(mission.billablePrice, 0.10) : mission.commissionAmount)}',
-                    ),
-                  ],
+    final techService = context.read<TechnicianService>();
+    return StreamBuilder<MonetizationSettings>(
+      stream: techService.watchSettings(),
+      initialData: const MonetizationSettings(),
+      builder: (context, settingsSnap) {
+        final settings = settingsSnap.data ?? const MonetizationSettings();
+        return StreamBuilder(
+          stream: context.read<MissionService>().watchOne(missionId),
+          builder: (context, snap) {
+            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+              return const Scaffold(body: LoadingCenter());
+            }
+            final mission = snap.data;
+            if (mission == null) {
+              return Scaffold(
+                appBar: AppBar(title: const Text('Mission')),
+                body: const EmptyState(
+                  title: 'Mission introuvable',
+                  body: 'Elle n’existe plus, ou vous n’êtes pas autorisé à la voir.',
                 ),
-              ),
-              if (isAssigned && (mission.clientPhone ?? '').isNotEmpty)
-                _Call(label: 'Appeler ${mission.clientName}', phone: mission.clientPhone!),
-              if (isClient && (mission.technicianPhone ?? '').isNotEmpty)
-                _Call(label: 'Appeler ${mission.technicianName ?? 'le technicien'}', phone: mission.technicianPhone!),
-              if (mission.status != 'pending' && mission.technicianId != null) ...[
-                const SizedBox(height: 10),
-                PrimaryButton(
-                  label: 'Ouvrir la conversation',
-                  secondary: true,
-                  icon: Icons.chat_bubble_outline,
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => ChatPage(missionId: mission.id)),
-                  ),
-                ),
-              ],
-              if (user?.isTechnician == true && mission.status == 'pending' && (mission.technicianId == null || isAssigned))
-                _Respond(mission: mission),
-              if (isAssigned && mission.isActive) _StatusActions(mission: mission),
-              if (isClient && (mission.status == 'pending' || mission.status == 'accepted')) ...[
-                const SizedBox(height: 10),
-                PrimaryButton(label: 'Annuler la demande', danger: true, onPressed: () => _cancel(context, mission.id)),
-              ],
-              if (mission.status == 'completed') ...[
-                const SizedBox(height: 10),
-                if (mission.paymentStatus != 'paid' && mission.paymentStatus != 'cash')
-                  PrimaryButton(
-                    label: isClient ? 'Payer l’intervention' : 'Commission',
-                    icon: Icons.payments_outlined,
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => PaymentPage(
-                          missionId: mission.id,
-                          kind: isClient ? 'mission_full' : 'commission',
+              );
+            }
+            final service = serviceById(mission.serviceType);
+            final isClient = user?.id == mission.clientId;
+            final isAssigned = user?.id == mission.technicianId;
+
+            return StreamBuilder<TechnicianProfile?>(
+              stream: mission.technicianId != null
+                  ? techService.watch(mission.technicianId!)
+                  : const Stream<TechnicianProfile?>.empty(),
+              builder: (context, techSnap) {
+                final tech = techSnap.data;
+                final activeRate = tech != null && tech.isPremium
+                    ? settings.premiumCommissionRate
+                    : settings.commissionRate;
+                final expectedCommission = mission.commissionAmount > 0
+                    ? mission.commissionAmount
+                    : commissionOf(mission.billablePrice, activeRate);
+
+                return Scaffold(
+                  appBar: AppBar(title: Text(service.label)),
+                  body: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          StatusPill(
+                            label: missionStatusLabel(mission.status),
+                            tone: mission.isActive ? 'live' : 'neutral',
+                          ),
+                          StatusPill(
+                            label: paymentStatusLabel(mission.paymentStatus),
+                            tone: mission.paymentStatus == 'paid'
+                                ? 'good'
+                                : mission.paymentStatus == 'cash'
+                                    ? 'warn'
+                                    : 'neutral',
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        mission.description,
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.3),
+                      ),
+                      const SizedBox(height: 8),
+                      Text('${mission.address} · ${mission.city}', style: const TextStyle(color: AppColors.muted)),
+                      Text(formatWhen(mission.createdAt), style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                      const SizedBox(height: 14),
+                      SoftCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Montant convenu', style: TextStyle(color: AppColors.muted)),
+                            PriceLabel(mission.billablePrice, size: 28),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Commission (${formatRate(activeRate)}) : ${formatFcfa(expectedCommission)}',
+                              style: const TextStyle(color: AppColors.muted),
+                            ),
+                            if (mission.paymentStatus == 'cash')
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  mission.commissionPaid
+                                      ? 'Commission réglée.'
+                                      : 'Payée en espèces · Commission ajoutée au solde dû du dépanneur.',
+                                  style: const TextStyle(color: AppColors.warning, fontWeight: FontWeight.w600, fontSize: 13),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                    ),
+                      if (isAssigned && (mission.clientPhone ?? '').isNotEmpty)
+                        _Call(label: 'Appeler ${mission.clientName}', phone: mission.clientPhone!),
+                      if (isClient && (mission.technicianPhone ?? '').isNotEmpty)
+                        _Call(
+                          label: 'Appeler ${mission.technicianName ?? 'le technicien'}',
+                          phone: mission.technicianPhone!,
+                        ),
+                      if (mission.status != 'pending' && mission.technicianId != null) ...[
+                        const SizedBox(height: 10),
+                        PrimaryButton(
+                          label: 'Ouvrir la conversation',
+                          secondary: true,
+                          icon: Icons.chat_bubble_outline,
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => ChatPage(missionId: mission.id)),
+                          ),
+                        ),
+                      ],
+                      if (user?.isTechnician == true &&
+                          mission.status == 'pending' &&
+                          (mission.technicianId == null || isAssigned))
+                        _Respond(mission: mission),
+                      if (isAssigned && mission.isActive) _StatusActions(mission: mission),
+                      if (isClient && (mission.status == 'pending' || mission.status == 'accepted')) ...[
+                        const SizedBox(height: 10),
+                        PrimaryButton(
+                          label: 'Annuler la demande',
+                          danger: true,
+                          onPressed: () => _cancel(context, mission.id),
+                        ),
+                      ],
+                      if (mission.status == 'completed') ...[
+                        const SizedBox(height: 10),
+                        if (mission.paymentStatus != 'paid' && mission.paymentStatus != 'cash') ...[
+                          if (isClient)
+                            PrimaryButton(
+                              label: 'Payer via SasPay (Mobile Money)',
+                              icon: Icons.payments_outlined,
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => PaymentPage(
+                                    missionId: mission.id,
+                                    kind: 'mission',
+                                  ),
+                                ),
+                              ),
+                            ),
+                          const SizedBox(height: 8),
+                          PrimaryButton(
+                            label: isAssigned
+                                ? 'Confirmer paiement en espèces reçu'
+                                : 'J’ai payé en espèces',
+                            secondary: isClient,
+                            icon: Icons.money_outlined,
+                            onPressed: () => _declareCash(context, mission.id),
+                          ),
+                        ],
+                        if (isAssigned &&
+                            mission.paymentStatus == 'cash' &&
+                            !mission.commissionPaid) ...[
+                          const SizedBox(height: 8),
+                          PrimaryButton(
+                            label: 'Régler ma commission via SasPay',
+                            icon: Icons.account_balance_wallet_outlined,
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => PaymentPage(
+                                  kind: 'commission_settlement',
+                                  missionId: mission.id,
+                                  initialAmount: expectedCommission,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (isClient && mission.rating == null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: PrimaryButton(
+                              label: 'Noter l’intervention',
+                              secondary: true,
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => RatingPage(missionId: mission.id)),
+                              ),
+                            ),
+                          ),
+                        if (isClient || isAssigned) ...[
+                          const SizedBox(height: 10),
+                          PrimaryButton(
+                            label: 'Signaler un litige',
+                            secondary: true,
+                            icon: Icons.flag_outlined,
+                            onPressed: () => _openDispute(context, mission),
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        StreamBuilder<List<MissionDispute>>(
+                          stream: techService.watchMissionDisputes(mission.id),
+                          builder: (context, dispSnap) {
+                            final disputes = dispSnap.data ?? const <MissionDispute>[];
+                            if (disputes.isEmpty) return const SizedBox.shrink();
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Litiges enregistrés',
+                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                                ),
+                                const SizedBox(height: 8),
+                                for (final d in disputes)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: SoftCard(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              StatusPill(
+                                                label: d.statusLabel,
+                                                tone: d.isOpen ? 'warn' : 'good',
+                                              ),
+                                              const Spacer(),
+                                              Text(
+                                                formatWhen(d.createdAt),
+                                                style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(d.reason),
+                                          if ((d.resolutionNote ?? '').isNotEmpty) ...[
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              'Décision : ${d.resolutionNote}',
+                                              style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+                    ],
                   ),
-                if (isClient && mission.rating == null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: PrimaryButton(
-                      label: 'Noter l’intervention',
-                      secondary: true,
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => RatingPage(missionId: mission.id)),
-                      ),
-                    ),
-                  ),
-              ],
-            ],
-          ),
+                );
+              },
+            );
+          },
         );
       },
     );
+  }
+
+  Future<void> _declareCash(BuildContext context, String id) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Paiement en espèces ?'),
+        content: const Text(
+          'Cette action enregistre un règlement en espèces sur place et calcule la commission due.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Non')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirmer')),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    try {
+      await context.read<FunctionsClient>().call('declareCashPayment', {'missionId': id});
+      if (context.mounted) showNotice(context, 'Paiement en espèces enregistré.');
+    } catch (e) {
+      if (context.mounted) showNotice(context, '$e', error: true);
+    }
+  }
+
+  Future<void> _openDispute(BuildContext context, Mission mission) async {
+    final reason = TextEditingController();
+    final amountCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Signaler un litige'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: reason,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Motif du litige',
+                hintText: 'Ex : montant contesté, prestation incomplète…',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: amountCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Montant réel contesté (facultatif, F CFA)',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Envoyer')),
+        ],
+      ),
+    );
+    if (ok == true && context.mounted) {
+      try {
+        final claimed = int.tryParse(amountCtrl.text.replaceAll(RegExp(r'\D'), ''));
+        await context.read<FunctionsClient>().call('openCommissionDispute', {
+          'missionId': mission.id,
+          'reason': reason.text.trim(),
+          if (claimed != null) 'claimedAmount': claimed,
+        });
+        if (context.mounted) {
+          showNotice(context, 'Litige transmis à l’administration.');
+        }
+      } catch (e) {
+        if (context.mounted) showNotice(context, '$e', error: true);
+      }
+    }
+    reason.dispose();
+    amountCtrl.dispose();
   }
 
   Future<void> _cancel(BuildContext context, String id) async {
@@ -301,7 +534,10 @@ class MissionDetailPage extends StatelessWidget {
         ],
       ),
     );
-    if (ok != true || !context.mounted) return;
+    if (ok != true || !context.mounted) {
+      reason.dispose();
+      return;
+    }
     final functions = context.read<FunctionsClient>();
     try {
       await functions.call('updateMissionStatus', {
@@ -368,7 +604,8 @@ class _RespondState extends State<_Respond> {
       await functions.call('respondToMission', {
         'missionId': widget.mission.id,
         'accept': accept,
-        'agreedPrice': int.tryParse(_price.text.replaceAll(RegExp(r'\D'), '')) ?? widget.mission.indicativePrice,
+        'agreedPrice':
+            int.tryParse(_price.text.replaceAll(RegExp(r'\D'), '')) ?? widget.mission.indicativePrice,
       });
       if (mounted) showNotice(context, accept ? 'Mission acceptée.' : 'Mission refusée.');
     } catch (e) {
@@ -392,7 +629,11 @@ class _RespondState extends State<_Respond> {
           const SizedBox(height: 10),
           PrimaryButton(label: 'Accepter', loading: _loading, onPressed: () => _respond(true)),
           const SizedBox(height: 8),
-          PrimaryButton(label: 'Refuser', secondary: true, onPressed: _loading ? null : () => _respond(false)),
+          PrimaryButton(
+            label: 'Refuser',
+            secondary: true,
+            onPressed: _loading ? null : () => _respond(false),
+          ),
         ],
       ),
     );
@@ -507,7 +748,10 @@ class _ChatPageState extends State<ChatPage> {
                             Text(message.text, style: TextStyle(color: mine ? Colors.white : AppColors.ink)),
                             Text(
                               formatWhen(message.createdAt),
-                              style: TextStyle(color: mine ? const Color(0xFFD5DEE8) : AppColors.muted, fontSize: 11),
+                              style: TextStyle(
+                                color: mine ? const Color(0xFFD5DEE8) : AppColors.muted,
+                                fontSize: 11,
+                              ),
                             ),
                           ],
                         ),
@@ -588,18 +832,28 @@ class _RatingPageState extends State<RatingPage> {
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          const Text('Comment s’est passée l’intervention ?', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+          const Text(
+            'Comment s’est passée l’intervention ?',
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+          ),
           const SizedBox(height: 16),
           Row(
             children: [
               for (var star = 1; star <= 5; star++)
                 IconButton(
                   onPressed: () => setState(() => _stars = star),
-                  icon: Icon(star <= _stars ? Icons.star_rounded : Icons.star_outline_rounded, color: AppColors.emeraldDeep),
+                  icon: Icon(
+                    star <= _stars ? Icons.star_rounded : Icons.star_outline_rounded,
+                    color: AppColors.emeraldDeep,
+                  ),
                 ),
             ],
           ),
-          TextField(controller: _review, maxLines: 4, decoration: const InputDecoration(labelText: 'Commentaire')),
+          TextField(
+            controller: _review,
+            maxLines: 4,
+            decoration: const InputDecoration(labelText: 'Commentaire'),
+          ),
           const SizedBox(height: 16),
           PrimaryButton(label: 'Envoyer l’avis', loading: _loading, onPressed: _send),
         ],

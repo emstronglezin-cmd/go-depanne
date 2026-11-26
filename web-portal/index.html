@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Go Dépanne — Espace Web Dépanneur</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --muted: #526075;
+      --border: #dde4ef;
+      --night: #0b1220;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --ok: #059669;
+      --ok-bg: #ecfdf5;
+      --warn: #d97706;
+      --warn-bg: #fffbeb;
+      --bad: #dc2626;
+      --bad-bg: #fef2f2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+    .topbar {
+      background: var(--night);
+      color: #fff;
+      padding: 20px 24px;
+    }
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .topbar .wrap {
+      padding: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand h1 { margin: 0; font-size: 20px; }
+    .brand p { margin: 4px 0 0; font-size: 13px; color: #cbd5e1; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    h2 { margin: 0 0 8px; font-size: 18px; }
+    h3 { margin: 0 0 8px; font-size: 16px; }
+    .muted { color: var(--muted); font-size: 14px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
+    input, select {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-size: 15px;
+      background: #fff;
+    }
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity .15s;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; width: 100%; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-secondary { background: #e2e8f0; color: var(--ink); }
+    .btn-dark { background: var(--night); color: #fff; }
+    .pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .pill-ok { background: var(--ok-bg); color: var(--ok); }
+    .pill-warn { background: var(--warn-bg); color: var(--warn); }
+    .pill-bad { background: var(--bad-bg); color: var(--bad); }
+    .price { font-size: 24px; font-weight: 800; margin: 8px 0; font-variant-numeric: tabular-nums; }
+    ul.benefits { padding-left: 18px; margin: 10px 0 16px; color: var(--muted); font-size: 14px; }
+    ul.benefits li { margin-bottom: 6px; }
+    .alert {
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .alert-ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #a7f3d0; }
+    .alert-bad { background: var(--bad-bg); color: var(--bad); border: 1px solid #fecaca; }
+    .alert-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid #fde68a; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
+    .row:last-child { border-bottom: 0; }
+    .hidden { display: none; }
+    .num { font-variant-numeric: tabular-nums; font-weight: 700; }
+    footer { text-align: center; padding: 24px 16px 40px; color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <h1>Go Dépanne · Espace Web Professionnel</h1>
+        <p>Gestion de compte, règlement de commission, Pack Premium et Mise en avant (Burkina Faso)</p>
+      </div>
+      <div id="userBar" class="hidden">
+        <span id="userEmail" style="font-size:13px; color:#cbd5e1; margin-right:10px;"></span>
+        <button class="btn-secondary" onclick="signOut()" style="padding:8px 12px; font-size:13px;">Déconnexion</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="banner" class="alert hidden"></div>
+
+    <section id="loginView" class="card" style="max-width: 440px; margin: 28px auto;">
+      <h2>Connexion dépanneur</h2>
+      <p class="muted">Connectez-vous avec les mêmes identifiants que dans l'application Go Dépanne. Vos activations apparaîtront immédiatement dans votre application mobile.</p>
+      <form onsubmit="handleLogin(event)">
+        <label for="email">Adresse e-mail</label>
+        <input id="email" type="email" required placeholder="exemple@domaine.com" autocomplete="email" />
+        <label for="password">Mot de passe</label>
+        <input id="password" type="password" required placeholder="••••••••" autocomplete="current-password" />
+        <div style="margin-top: 16px;">
+          <button id="loginBtn" class="btn-primary" type="submit">Se connecter</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="dashView" class="hidden">
+      <div class="grid">
+        <div class="card">
+          <h3>Statut du dossier & compte</h3>
+          <div id="profileInfo" class="muted">Chargement...</div>
+        </div>
+        <div class="card">
+          <h3>Finances & commission due</h3>
+          <div id="financeInfo" class="muted">Chargement...</div>
+          <div id="commissionAction" style="margin-top:12px;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Mode de paiement SasPay</h3>
+        <div class="grid">
+          <div>
+            <label for="payMethod">Canal</label>
+            <select id="payMethod" onchange="toggleSoftpayFields()">
+              <option value="checkout">Page sécurisée SasPay (Mobile Money / Carte)</option>
+              <option value="softpay">Mobile Money direct (Orange / Moov / Telecel BF)</option>
+            </select>
+          </div>
+          <div id="softpayFields" class="hidden">
+            <label for="network">Réseau Mobile Money</label>
+            <select id="network" onchange="toggleOtpField()"></select>
+            <label for="phone">Numéro (+226XXXXXXXX)</label>
+            <input id="phone" type="tel" placeholder="+22670000000" />
+            <div id="otpWrap" class="hidden">
+              <label for="otp">Code OTP USSD (si demandé par l'opérateur)</label>
+              <input id="otp" type="text" placeholder="Ex: 1234" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="pendingBox" class="card hidden">
+        <h3>Paiement en cours de confirmation</h3>
+        <p id="pendingText" class="muted"></p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
+          <button class="btn-dark" onclick="verifyPendingPayment()">Vérifier maintenant</button>
+          <a id="reopenLink" class="hidden" target="_blank" rel="noopener" style="align-self:center; font-weight:700; color:var(--primary);">Rouvrir la page SasPay</a>
+        </div>
+        <div id="postOtpBox" class="hidden" style="margin-top:14px;">
+          <label for="postOtp">Code OTP reçu par SMS / USSD</label>
+          <div style="display:flex; gap:8px;">
+            <input id="postOtp" type="text" placeholder="Code OTP" />
+            <button class="btn-primary" style="width:auto;" onclick="confirmPostOtp()">Confirmer OTP</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card" id="premiumCard">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3>Pack Premium</h3>
+            <span id="premiumStatusPill" class="pill pill-warn">Inactif</span>
+          </div>
+          <div id="premiumPrice" class="price">5 000 F CFA</div>
+          <div id="premiumDuration" class="muted">30 jours · Taux commission réduit</div>
+          <ul id="premiumBenefits" class="benefits"></ul>
+          <button id="buyPremiumBtn" class="btn-primary" onclick="startPayment('subscription')">Activer ou prolonger Premium</button>
+        </div>
+
+        <div class="card" id="boostCard">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3>Mise en avant (Boost)</h3>
+            <span id="boostStatusPill" class="pill pill-warn">Inactif</span>
+          </div>
+          <div id="boostPrice" class="price">2 000 F CFA</div>
+          <div id="boostDuration" class="muted">7 jours · Tête de liste clients</div>
+          <ul id="boostBenefits" class="benefits"></ul>
+          <button id="buyBoostBtn" class="btn-primary" onclick="startPayment('boost')">Activer ou prolonger le Boost</button>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h3>Historique des packs & avantages</h3>
+          <div id="entitlementsList" class="muted">Aucun avantage activé pour le moment.</div>
+        </div>
+        <div class="card">
+          <h3>Dernières écritures comptables</h3>
+          <div id="ledgerList" class="muted">Aucune écriture pour le moment.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Go Dépanne · Plateforme de mise en relation d'artisans au Burkina Faso · Paiements sécurisés par SasPay.
+  </footer>
+
+  <script>
+    const SUPABASE_URL = "https://ymrrjhxzuvjpgnjebnnm.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_z-oUKWzinJghdmdKPaYdiw_Ex9ckroi";
+    const STORAGE_KEY = "gd_portal_session_v1";
+    const PENDING_KEY = "gd_portal_pending_payment";
+
+    let session = null;
+    let settings = null;
+    let profile = null;
+    let tech = null;
+    let priv = null;
+    let networks = [];
+    let pendingPayment = null;
+
+    function fmtXof(v) {
+      return new Intl.NumberFormat("fr-FR").format(Math.round(Number(v || 0))) + " F CFA";
+    }
+    function fmtPct(r) {
+      const pct = Number(r || 0) * 100;
+      return (Number.isInteger(pct) ? pct.toFixed(0) : pct.toFixed(1)) + " %";
+    }
+    function fmtDate(iso) {
+      if (!iso) return "—";
+      return new Date(iso).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" });
+    }
+    function showBanner(msg, type = "ok") {
+      const el = document.getElementById("banner");
+      el.className = `alert alert-${type}`;
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+    function hideBanner() {
+      document.getElementById("banner").classList.add("hidden");
+    }
+
+    async function supaFetch(path, options = {}) {
+      const headers = {
+        apikey: SUPABASE_ANON_KEY,
+        "Content-Type": "application/json",
+        ...(options.headers || {}),
+      };
+      if (session?.access_token) {
+        headers.Authorization = `Bearer ${session.access_token}`;
+      }
+      const res = await fetch(`${SUPABASE_URL}${path}`, { ...options, headers });
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = { message: text }; }
+      if (!res.ok) {
+        if (res.status === 401 && session?.refresh_token && !options._retried) {
+          const ok = await refreshToken();
+          if (ok) return supaFetch(path, { ...options, _retried: true });
+        }
+        throw new Error(data?.message || data?.msg || data?.error_description || "Erreur serveur");
+      }
+      return data;
+    }
+
+    async function refreshToken() {
+      try {
+        const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+          method: "POST",
+          headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({ refresh_token: session.refresh_token }),
+        });
+        if (!res.ok) {
+          signOut();
+          return false;
+        }
+        session = await res.json();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      hideBanner();
+      const btn = document.getElementById("loginBtn");
+      btn.disabled = true;
+      btn.textContent = "Connexion...";
+      try {
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value;
+        const data = await supaFetch("/auth/v1/token?grant_type=password", {
+          method: "POST",
+          body: JSON.stringify({ email, password }),
+        });
+        session = data;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+        await bootDashboard();
+      } catch (err) {
+        showBanner(err.message || "Identifiants invalides.", "bad");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Se connecter";
+      }
+    }
+
+    function signOut() {
+      session = null;
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(PENDING_KEY);
+      document.getElementById("loginView").classList.remove("hidden");
+      document.getElementById("dashView").classList.add("hidden");
+      document.getElementById("userBar").classList.add("hidden");
+    }
+
+    async function bootDashboard() {
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("dashView").classList.remove("hidden");
+      document.getElementById("userBar").classList.remove("hidden");
+      document.getElementById("userEmail").textContent = session?.user?.email || "";
+
+      const uid = session.user.id;
+      const [settingsRows, profRows, techRows, privRows, entRows, ledgerRows] = await Promise.all([
+        supaFetch("/rest/v1/settings?id=eq.monetization&select=*"),
+        supaFetch(`/rest/v1/profiles?id=eq.${uid}&select=*`),
+        supaFetch(`/rest/v1/technicians?id=eq.${uid}&select=*`),
+        supaFetch(`/rest/v1/technician_private?id=eq.${uid}&select=*`),
+        supaFetch(`/rest/v1/technician_entitlements?technician_id=eq.${uid}&order=created_at.desc&limit=10`),
+        supaFetch(`/rest/v1/financial_ledger?technician_id=eq.${uid}&order=created_at.desc&limit=15`),
+      ]);
+
+      settings = settingsRows?.[0] || {};
+      profile = profRows?.[0] || null;
+      tech = techRows?.[0] || null;
+      priv = privRows?.[0] || null;
+
+      if (!profile || profile.role !== "technician" || !tech) {
+        showBanner("Cet espace est réservé aux comptes dépanneurs inscrits sur Go Dépanne.", "warn");
+        return;
+      }
+
+      if (profile.phone && !document.getElementById("phone").value) {
+        document.getElementById("phone").value = profile.phone;
+      }
+
+      renderDashboard(entRows || [], ledgerRows || []);
+      await loadNetworks();
+      await checkUrlReturnPayment();
+    }
+
+    function renderDashboard(entitlements, ledger) {
+      const kycLabels = {
+        not_submitted: "Non soumis",
+        incomplete: "Incomplet (recto/verso)",
+        pending: "En attente d'analyse",
+        under_review: "En cours d'analyse",
+        approved: "Validé",
+        rejected: "Refusé",
+        resubmission_required: "Nouveaux documents requis",
+      };
+      const kycBadge = tech.verified ? "pill-ok" : "pill-warn";
+      const premiumActive = tech.premium_until && new Date(tech.premium_until) > new Date();
+      const boostActive = tech.featured_until && new Date(tech.featured_until) > new Date();
+      const activeRate = premiumActive ? settings.premium_commission_rate : settings.commission_rate;
+
+      document.getElementById("profileInfo").innerHTML = `
+        <div class="row"><span>Nom</span><strong>${escapeHtml(tech.name)}</strong></div>
+        <div class="row"><span>Ville</span><strong>${escapeHtml(tech.city)}</strong></div>
+        <div class="row"><span>Dossier KYC</span><span class="pill ${kycBadge}">${kycLabels[tech.verification_status] || tech.verification_status}</span></div>
+        <div class="row"><span>Commission appliquée</span><strong>${fmtPct(activeRate)}</strong></div>
+      `;
+
+      const due = Number(priv?.commission_due || 0);
+      const limit = Number(settings.debt_limit || 15000);
+      document.getElementById("financeInfo").innerHTML = `
+        <div class="row"><span>Gains cumulés</span><span class="num">${fmtXof(priv?.total_earnings || 0)}</span></div>
+        <div class="row"><span>Commission due</span><span class="num" style="color:${due > limit ? 'var(--bad)' : 'inherit'}">${fmtXof(due)}</span></div>
+        <div class="row"><span>Seuil de blocage</span><span class="num">${fmtXof(limit)}</span></div>
+      `;
+
+      const commWrap = document.getElementById("commissionAction");
+      if (due >= 100) {
+        commWrap.innerHTML = `<button class="btn-dark" style="width:100%" onclick="startPayment('commission')">Régler ma commission (${fmtXof(due)})</button>`;
+      } else if (due > 0) {
+        commWrap.innerHTML = `<p class="muted" style="margin:0;">Solde inférieur au minimum SasPay (100 F CFA).</p>`;
+      } else {
+        commWrap.innerHTML = `<span class="pill pill-ok">Aucune commission due</span>`;
+      }
+
+      document.getElementById("premiumStatusPill").className = `pill ${premiumActive ? "pill-ok" : "pill-warn"}`;
+      document.getElementById("premiumStatusPill").textContent = premiumActive ? `Actif jusqu'au ${fmtDate(tech.premium_until)}` : "Inactif";
+      document.getElementById("premiumPrice").textContent = fmtXof(settings.premium_price ?? 5000);
+      document.getElementById("premiumDuration").textContent = `${settings.premium_days ?? 30} jours · Commission à ${fmtPct(settings.premium_commission_rate ?? 0.03)} (au lieu de ${fmtPct(settings.commission_rate ?? 0.05)})`;
+      renderList("premiumBenefits", settings.premium_benefits);
+      document.getElementById("buyPremiumBtn").disabled = !tech.verified || settings.premium_enabled === false;
+
+      document.getElementById("boostStatusPill").className = `pill ${boostActive ? "pill-ok" : "pill-warn"}`;
+      document.getElementById("boostStatusPill").textContent = boostActive ? `Actif jusqu'au ${fmtDate(tech.featured_until)}` : "Inactif";
+      document.getElementById("boostPrice").textContent = fmtXof(settings.boost_price ?? 2000);
+      document.getElementById("boostDuration").textContent = `${settings.boost_days ?? 7} jours · Priorité dans les résultats`;
+      renderList("boostBenefits", settings.boost_benefits);
+      document.getElementById("buyBoostBtn").disabled = !tech.verified || settings.boost_enabled === false;
+
+      const entEl = document.getElementById("entitlementsList");
+      entEl.innerHTML = entitlements.length
+        ? entitlements.map((e) => `
+            <div class="row">
+              <div>
+                <strong>${e.kind === "subscription" ? "Pack Premium" : "Mise en avant"}</strong>
+                <div class="muted" style="font-size:12px;">Expire : ${fmtDate(e.expires_at)}</div>
+              </div>
+              <span class="num">${fmtXof(e.amount)}</span>
+            </div>
+          `).join("")
+        : "Aucun avantage activé pour le moment.";
+
+      const eventLabels = {
+        mission_saspay_paid: "Mission payée (SasPay)",
+        cash_declared: "Espèces déclarées",
+        commission_accrued: "Commission générée",
+        commission_settled: "Commission réglée",
+        premium_purchased: "Achat Pack Premium",
+        boost_purchased: "Achat Boost",
+        correction_credit: "Ajustement crédit",
+        correction_debit: "Ajustement débit",
+        dispute_opened: "Litige ouvert",
+        dispute_resolved: "Litige clôturé",
+      };
+      const ledEl = document.getElementById("ledgerList");
+      ledEl.innerHTML = ledger.length
+        ? ledger.map((l) => `
+            <div class="row">
+              <div>
+                <strong>${eventLabels[l.event_type] || l.event_type}</strong>
+                <div class="muted" style="font-size:12px;">${fmtDate(l.created_at)} · ${escapeHtml(l.note || "")}</div>
+              </div>
+              <span class="num">${l.commission_delta !== 0 ? (l.commission_delta > 0 ? "+" : "") + fmtXof(l.commission_delta) : fmtXof(l.gross_amount)}</span>
+            </div>
+          `).join("")
+        : "Aucune écriture pour le moment.";
+    }
+
+    function renderList(id, items) {
+      const el = document.getElementById(id);
+      const list = Array.isArray(items) ? items : [];
+      el.innerHTML = list.map((txt) => `<li>${escapeHtml(String(txt))}</li>`).join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    async function loadNetworks() {
+      try {
+        const res = await supaFetch("/functions/v1/list-payment-networks", { method: "POST", body: "{}" });
+        networks = Array.isArray(res?.networks) ? res.networks : [];
+        const sel = document.getElementById("network");
+        sel.innerHTML = networks.map((n) => `<option value="${escapeHtml(n.code)}">${escapeHtml(n.name)}${n.otpRequired ? " (OTP requis)" : ""}</option>`).join("");
+        toggleOtpField();
+      } catch {
+        networks = [];
+      }
+    }
+
+    function toggleSoftpayFields() {
+      const m = document.getElementById("payMethod").value;
+      document.getElementById("softpayFields").classList.toggle("hidden", m !== "softpay");
+      toggleOtpField();
+    }
+
+    function toggleOtpField() {
+      const m = document.getElementById("payMethod").value;
+      const code = document.getElementById("network").value;
+      const net = networks.find((n) => n.code === code);
+      document.getElementById("otpWrap").classList.toggle("hidden", !(m === "softpay" && net?.otpRequired));
+    }
+
+    async function startPayment(type) {
+      hideBanner();
+      if (!tech.verified && (type === "subscription" || type === "boost")) {
+        showBanner("Votre dossier KYC doit d'abord être validé avant d'activer un pack.", "warn");
+        return;
+      }
+      const method = document.getElementById("payMethod").value;
+      const payload = {
+        type,
+        method,
+        source: "web_portal",
+        idempotencyKey: `web_${type}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      };
+      if (method === "softpay") {
+        payload.network = document.getElementById("network").value;
+        payload.phone = document.getElementById("phone").value.trim();
+        const otp = document.getElementById("otp").value.trim();
+        if (otp) payload.otp = otp;
+      }
+      try {
+        const res = await supaFetch("/functions/v1/create-saspay-payment", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        pendingPayment = res;
+        localStorage.setItem(PENDING_KEY, JSON.stringify(res));
+        renderPendingBox();
+        if (res.checkoutUrl) {
+          window.open(res.checkoutUrl, "_blank", "noopener");
+        }
+      } catch (err) {
+        showBanner(err.message || "Paiement impossible.", "bad");
+      }
+    }
+
+    function renderPendingBox() {
+      const box = document.getElementById("pendingBox");
+      if (!pendingPayment?.paymentId) {
+        box.classList.add("hidden");
+        return;
+      }
+      box.classList.remove("hidden");
+      document.getElementById("pendingText").textContent =
+        pendingPayment.instructions || "Finalisez le paiement sur votre téléphone ou sur la page SasPay, puis cliquez sur Vérifier maintenant.";
+      const link = document.getElementById("reopenLink");
+      if (pendingPayment.checkoutUrl) {
+        link.href = pendingPayment.checkoutUrl;
+        link.classList.remove("hidden");
+      } else {
+        link.classList.add("hidden");
+      }
+      document.getElementById("postOtpBox").classList.toggle("hidden", document.getElementById("payMethod").value !== "softpay");
+    }
+
+    async function verifyPendingPayment() {
+      if (!pendingPayment?.paymentId) return;
+      hideBanner();
+      try {
+        const res = await supaFetch("/functions/v1/verify-saspay-payment", {
+          method: "POST",
+          body: JSON.stringify({ paymentId: pendingPayment.paymentId }),
+        });
+        if (res.paid) {
+          localStorage.removeItem(PENDING_KEY);
+          pendingPayment = null;
+          renderPendingBox();
+          showBanner("Paiement confirmé ! Votre compte a été mis à jour.", "ok");
+          await bootDashboard();
+        } else {
+          showBanner(`Statut actuel : ${res.status || "PENDING"}. Si vous venez de payer, patientez quelques secondes et réessayez.`, "warn");
+        }
+      } catch (err) {
+        showBanner(err.message || "Vérification impossible.", "bad");
+      }
+    }
+
+    async function confirmPostOtp() {
+      if (!pendingPayment?.paymentId) return;
+      const otp = document.getElementById("postOtp").value.trim();
+      if (!otp) return;
+      try {
+        const res = await supaFetch("/functions/v1/confirm-saspay-otp", {
+          method: "POST",
+          body: JSON.stringify({ paymentId: pendingPayment.paymentId, otp }),
+        });
+        if (res.paid) {
+          localStorage.removeItem(PENDING_KEY);
+          pendingPayment = null;
+          renderPendingBox();
+          showBanner("Paiement confirmé par OTP !", "ok");
+          await bootDashboard();
+        } else {
+          showBanner("OTP transmis. Vérification du statut en cours...", "warn");
+        }
+      } catch (err) {
+        showBanner(err.message || "OTP refusé.", "bad");
+      }
+    }
+
+    async function checkUrlReturnPayment() {
+      const params = new URLSearchParams(window.location.search);
+      const pid = params.get("paymentId");
+      if (pid) {
+        pendingPayment = { paymentId: pid };
+        window.history.replaceState({}, document.title, window.location.pathname);
+        await verifyPendingPayment();
+        return;
+      }
+      const saved = localStorage.getItem(PENDING_KEY);
+      if (saved) {
+        try {
+          pendingPayment = JSON.parse(saved);
+          renderPendingBox();
+        } catch {}
+      }
+    }
+
+    (async () => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          session = JSON.parse(raw);
+          await bootDashboard();
+        }
+      } catch {
+        signOut();
+      }
+    })();
+  </script>
+</body>
+</html>

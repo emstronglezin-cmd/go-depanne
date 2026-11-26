@@ -49,17 +49,63 @@ class FunctionsClient {
             'p_rating': payload['rating'],
             'p_review': payload['review'],
           });
+        case 'saveKycDraftSide':
+          return await _rpc('save_kyc_draft_side', {
+            'p_side': payload['side'],
+            'p_path': payload['path'],
+            'p_doc_type': payload['docType'] ?? 'cnib',
+            'p_mime': payload['mime'] ?? 'image/jpeg',
+            'p_size': payload['size'] ?? 0,
+          });
+        case 'clearKycSide':
+          return await _rpc('clear_kyc_side', {
+            'p_side': payload['side'],
+          });
+        case 'submitKycDossier':
+          return await _rpc('submit_kyc_dossier', {
+            'p_doc_type': payload['docType'],
+          });
+        case 'startKycReview':
+          return await _rpc('start_kyc_review', {
+            'p_uid': payload['uid'],
+          });
+        case 'reviewKycDossier':
+          return await _rpc('review_kyc_dossier', {
+            'p_uid': payload['uid'],
+            'p_decision': payload['decision'],
+            'p_note': payload['note'],
+          });
         case 'validateTechnician':
           return await _rpc('validate_technician', {
             'p_uid': payload['uid'],
             'p_approved': payload['approved'] == true,
             'p_note': payload['note'],
           });
+        case 'openCommissionDispute':
+          return await _rpc('open_commission_dispute', {
+            'p_mission_id': payload['missionId'],
+            'p_reason': payload['reason'],
+            'p_claimed_amount': payload['claimedAmount'],
+          });
+        case 'resolveCommissionDispute':
+          return await _rpc('resolve_commission_dispute', {
+            'p_dispute_id': payload['disputeId'],
+            'p_status': payload['status'],
+            'p_adjustment_delta': payload['adjustmentDelta'] ?? 0,
+            'p_note': payload['note'],
+          });
+        case 'acceptCgu':
+          return await _rpc('accept_cgu', {
+            'p_version': payload['version'],
+          });
         case 'setUserBlocked':
           return await _rpc('set_user_blocked', {
             'p_uid': payload['uid'],
             'p_blocked': payload['blocked'] == true,
           });
+        case 'canClaimAdmin':
+          final eligible = await _db.rpc('can_claim_admin');
+          return {'eligible': eligible == true};
         case 'claimAdmin':
           return await _rpc('claim_admin', const {});
         case 'sendPush':

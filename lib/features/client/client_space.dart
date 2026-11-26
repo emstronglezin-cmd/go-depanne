@@ -40,10 +40,26 @@ class _ClientShellState extends State<ClientShell> {
         selectedIndex: _index,
         onDestinationSelected: (value) => setState(() => _index = value),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Accueil'),
-          NavigationDestination(icon: Icon(Icons.assignment_outlined), selectedIcon: Icon(Icons.assignment_rounded), label: 'Missions'),
-          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat_bubble_rounded), label: 'Messages'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person_rounded), label: 'Profil'),
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'Accueil',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.assignment_outlined),
+            selectedIcon: Icon(Icons.assignment_rounded),
+            label: 'Missions',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.chat_bubble_outline),
+            selectedIcon: Icon(Icons.chat_bubble_rounded),
+            label: 'Messages',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person_rounded),
+            label: 'Profil',
+          ),
         ],
       ),
     );
@@ -52,6 +68,12 @@ class _ClientShellState extends State<ClientShell> {
 
 class ClientHomePage extends StatelessWidget {
   const ClientHomePage({super.key});
+
+  int _rankTech(TechnicianProfile tech) {
+    if (tech.isFeatured) return 0;
+    if (tech.isPremium) return 1;
+    return 2;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +85,9 @@ class ClientHomePage extends StatelessWidget {
         children: [
           NightHeader(
             title: 'Bonjour${user == null ? '' : ', ${user.name.split(' ').first}'}',
-            subtitle: location.ready ? 'Position utilisée pour les dépanneurs proches.' : 'Autorisez la localisation pour voir qui est proche.',
+            subtitle: location.ready
+                ? 'Position utilisée pour les dépanneurs proches.'
+                : 'Autorisez la localisation pour voir qui est proche.',
             trailing: IconButton(
               onPressed: user == null
                   ? null
@@ -91,7 +115,9 @@ class ClientHomePage extends StatelessWidget {
                   borderRadius: BorderRadius.circular(18),
                   onTap: () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => CreateMissionPage(serviceId: service.id)),
+                    MaterialPageRoute(
+                      builder: (_) => CreateMissionPage(serviceId: service.id),
+                    ),
                   ),
                   child: Container(
                     width: 132,
@@ -118,9 +144,17 @@ class ClientHomePage extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
             child: Row(
               children: [
-                const Expanded(child: Text('Autour de vous', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+                const Expanded(
+                  child: Text(
+                    'Autour de vous',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  ),
+                ),
                 TextButton(
-                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NearbyPage())),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const NearbyPage()),
+                  ),
                   child: const Text('Carte'),
                 ),
               ],
@@ -129,8 +163,12 @@ class ClientHomePage extends StatelessWidget {
           StreamBuilder<List<TechnicianProfile>>(
             stream: context.read<TechnicianService>().watchAvailable(),
             builder: (context, snap) {
-              final techs = (snap.data ?? const <TechnicianProfile>[]).where((tech) => tech.hasLocation).toList()
+              final techs = (snap.data ?? const <TechnicianProfile>[])
+                  .where((tech) => tech.hasLocation)
+                  .toList()
                 ..sort((a, b) {
+                  final tierCmp = _rankTech(a).compareTo(_rankTech(b));
+                  if (tierCmp != 0) return tierCmp;
                   final left = distanceKm(location.lat, location.lng, a.lat!, a.lng!);
                   final right = distanceKm(location.lat, location.lng, b.lat!, b.lng!);
                   return left.compareTo(right);
@@ -143,10 +181,14 @@ class ClientHomePage extends StatelessWidget {
               }
               return Column(
                 children: [
-                  for (final tech in techs.take(6))
+                  for (final tech in techs.take(8))
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-                      child: _TechTile(tech: tech, originLat: location.lat, originLng: location.lng),
+                      child: _TechTile(
+                        tech: tech,
+                        originLat: location.lat,
+                        originLng: location.lng,
+                      ),
                     ),
                 ],
               );
@@ -159,7 +201,11 @@ class ClientHomePage extends StatelessWidget {
 }
 
 class _TechTile extends StatelessWidget {
-  const _TechTile({required this.tech, required this.originLat, required this.originLng});
+  const _TechTile({
+    required this.tech,
+    required this.originLat,
+    required this.originLng,
+  });
 
   final TechnicianProfile tech;
   final double originLat;
@@ -167,7 +213,9 @@ class _TechTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final distance = tech.hasLocation ? distanceKm(originLat, originLng, tech.lat!, tech.lng!) : null;
+    final distance = tech.hasLocation
+        ? distanceKm(originLat, originLng, tech.lat!, tech.lng!)
+        : null;
     return SoftCard(
       onTap: () => Navigator.push(
         context,
@@ -181,7 +229,18 @@ class _TechTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(tech.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(tech.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    if (tech.isFeatured)
+                      const StatusPill(label: 'Mis en avant', tone: 'live'),
+                    if (tech.isPremium)
+                      const StatusPill(label: 'Premium', tone: 'good'),
+                  ],
+                ),
                 Text(
                   tech.services.map((id) => serviceById(id).label).join(' · '),
                   style: const TextStyle(color: AppColors.muted, fontSize: 13),
@@ -189,7 +248,10 @@ class _TechTile extends StatelessWidget {
               ],
             ),
           ),
-          Text(formatDistance(distance), style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.emeraldDeep)),
+          Text(
+            formatDistance(distance),
+            style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.emeraldDeep),
+          ),
         ],
       ),
     );
@@ -229,7 +291,11 @@ class NearbyPage extends StatelessWidget {
                   for (final tech in techs)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: _TechTile(tech: tech, originLat: location.lat, originLng: location.lng),
+                      child: _TechTile(
+                        tech: tech,
+                        originLat: location.lat,
+                        originLng: location.lng,
+                      ),
                     ),
               ],
             );
@@ -264,7 +330,7 @@ class TechnicianPublicPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Profil')),
+      appBar: AppBar(title: const Text('Profil dépanneur')),
       body: StreamBuilder(
         stream: context.read<TechnicianService>().watch(technicianId),
         builder: (context, snap) {
@@ -283,9 +349,22 @@ class TechnicianPublicPage extends StatelessWidget {
                       children: [
                         Text(tech.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
                         Text(tech.city, style: const TextStyle(color: AppColors.muted)),
-                        Text(
-                          tech.verified ? 'Vérifié · ${tech.rating.toStringAsFixed(1)} (${tech.reviewCount})' : 'Non vérifié',
-                          style: const TextStyle(color: AppColors.emeraldDeep, fontWeight: FontWeight.w700),
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            StatusPill(
+                              label: tech.verified
+                                  ? 'Vérifié · ${tech.rating.toStringAsFixed(1)} (${tech.reviewCount})'
+                                  : 'Non vérifié',
+                              tone: tech.verified ? 'good' : 'warn',
+                            ),
+                            if (tech.isPremium)
+                              const StatusPill(label: 'Premium', tone: 'good'),
+                            if (tech.isFeatured)
+                              const StatusPill(label: 'Mis en avant', tone: 'live'),
+                          ],
                         ),
                       ],
                     ),
@@ -367,10 +446,16 @@ class _MissionList extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(serviceById(mission.serviceType).label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(
+                      serviceById(mission.serviceType).label,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                     Text(mission.description, maxLines: 2, overflow: TextOverflow.ellipsis),
                     const SizedBox(height: 6),
-                    StatusPill(label: missionStatusLabel(mission.status), tone: mission.isActive ? 'live' : 'neutral'),
+                    StatusPill(
+                      label: missionStatusLabel(mission.status),
+                      tone: mission.isActive ? 'live' : 'neutral',
+                    ),
                   ],
                 ),
               );

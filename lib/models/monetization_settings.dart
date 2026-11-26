@@ -11,6 +11,22 @@ class MonetizationSettings {
     this.premiumDays = AppConfig.premiumDays,
     this.debtLimit = AppConfig.debtLimit,
     this.allowInAppDigitalSaspay = false,
+    this.premiumEnabled = true,
+    this.boostEnabled = true,
+    this.storeIapEnabled = false,
+    this.allowPartialCommissionSettlement = true,
+    this.premiumBenefits = const [
+      'Commission réduite sur chaque intervention terminée (taux configurable côté serveur)',
+      'Badge Premium visible par les clients sur votre profil',
+      'Priorité d’affichage dans votre zone d’intervention',
+    ],
+    this.boostBenefits = const [
+      'Mise en avant en tête de liste des dépanneurs disponibles',
+      'Badge Mis en avant visible pendant toute la durée du pack',
+      'Suivi horodaté d’activation et d’expiration',
+    ],
+    this.cguVersion = AppConfig.cguVersion,
+    this.cguUpdatedAt,
   });
 
   final double commissionRate;
@@ -21,6 +37,14 @@ class MonetizationSettings {
   final int premiumDays;
   final int debtLimit;
   final bool allowInAppDigitalSaspay;
+  final bool premiumEnabled;
+  final bool boostEnabled;
+  final bool storeIapEnabled;
+  final bool allowPartialCommissionSettlement;
+  final List<String> premiumBenefits;
+  final List<String> boostBenefits;
+  final String cguVersion;
+  final DateTime? cguUpdatedAt;
 
   factory MonetizationSettings.fromRow(Map<String, dynamic>? data) {
     return MonetizationSettings.fromMap(data);
@@ -28,6 +52,8 @@ class MonetizationSettings {
 
   factory MonetizationSettings.fromMap(Map<String, dynamic>? data) {
     if (data == null || data.isEmpty) return const MonetizationSettings();
+    final rawPrem = data['premium_benefits'] ?? data['premiumBenefits'];
+    final rawBoost = data['boost_benefits'] ?? data['boostBenefits'];
     return MonetizationSettings(
       commissionRate: doubleOf(data['commission_rate'] ?? data['commissionRate']) ??
           AppConfig.commissionRate,
@@ -42,6 +68,19 @@ class MonetizationSettings {
       debtLimit: intOf(data['debt_limit'] ?? data['debtLimit'], AppConfig.debtLimit),
       allowInAppDigitalSaspay:
           boolOf(data['allow_in_app_digital_saspay'] ?? data['allowInAppDigitalSaspay']),
+      premiumEnabled: (data['premium_enabled'] ?? data['premiumEnabled']) != false,
+      boostEnabled: (data['boost_enabled'] ?? data['boostEnabled']) != false,
+      storeIapEnabled: boolOf(data['store_iap_enabled'] ?? data['storeIapEnabled']),
+      allowPartialCommissionSettlement:
+          (data['allow_partial_commission_settlement'] ?? data['allowPartialCommissionSettlement']) != false,
+      premiumBenefits: rawPrem is List && rawPrem.isNotEmpty
+          ? rawPrem.map((e) => e.toString()).toList()
+          : const MonetizationSettings().premiumBenefits,
+      boostBenefits: rawBoost is List && rawBoost.isNotEmpty
+          ? rawBoost.map((e) => e.toString()).toList()
+          : const MonetizationSettings().boostBenefits,
+      cguVersion: (data['cgu_version'] ?? data['cguVersion']) as String? ?? AppConfig.cguVersion,
+      cguUpdatedAt: dateOf(data['cgu_updated_at'] ?? data['cguUpdatedAt']),
     );
   }
 
@@ -54,5 +93,12 @@ class MonetizationSettings {
         'premium_days': premiumDays,
         'debt_limit': debtLimit,
         'allow_in_app_digital_saspay': allowInAppDigitalSaspay,
+        'premium_enabled': premiumEnabled,
+        'boost_enabled': boostEnabled,
+        'store_iap_enabled': storeIapEnabled,
+        'allow_partial_commission_settlement': allowPartialCommissionSettlement,
+        'premium_benefits': premiumBenefits,
+        'boost_benefits': boostBenefits,
+        'cgu_version': cguVersion,
       };
 }

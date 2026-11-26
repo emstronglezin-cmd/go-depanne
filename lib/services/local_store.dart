@@ -1,51 +1,85 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/app_config.dart';
 import '../core/app_exception.dart';
 import '../core/formatters.dart';
-import '../core/geo.dart';
 import '../core/money.dart';
 import '../models/app_user.dart';
 import '../models/chat_message.dart';
+import '../models/financial_models.dart';
 import '../models/mission.dart';
 import '../models/monetization_settings.dart';
 import '../models/technician_profile.dart';
 
-/// Données créées par de vrais comptes. Aucun profil fictif n’est injecté.
 class LocalStore {
   LocalStore._();
-
   static final LocalStore instance = LocalStore._();
 
-  static const _dbKey = 'godepanne.local.v2';
-  static const _sessionKey = 'godepanne.local.session.v2';
-
-  final _dataBus = StreamController<int>.broadcast();
+  final _controller = StreamController<int>.broadcast();
   final _sessionBus = StreamController<String?>.broadcast();
-  Map<String, dynamic> _root = {};
-  SharedPreferences? _prefs;
-  bool _ready = false;
+  bool _loaded = false;
+  int _tick = 0;
   String? sessionUid;
+  MonetizationSettings _settings = const MonetizationSettings();
+  final _users = <String, AppUser>{};
+  final _passwords = <String, String>{};
+  final _technicians = <String, TechnicianProfile>{};
+  final _missions = <String, Mission>{};
+  final _messages = <String, List<ChatMessage>>{};
+  final _payments = <String, Map<String, dynamic>>{};
+  final _ledger = <FinancialLedgerEntry>[];
+  final _entitlements = <TechnicianEntitlement>[];
+  final _disputes = <MissionDispute>[];
+  final _kycReviews = <KycReviewEntry>[];
+  final _adminAllowlist = <String>{'lezinemmanuel12@gmail.com'};
+  int _seq = 0;
 
   Future<void> load() async {
-    if (_ready) return;
+    if (_loaded) return;
     try {
-      _prefs = await SharedPreferences.getInstance();
-      final raw = _prefs!.getString(_dbKey);
-      if (raw != null && raw.isNotEmpty) {
-        final decoded = jsonDecode(raw);
-        if (decoded is Map) _root = _asMap(decoded);
-      }
-      sessionUid = _prefs!.getString(_sessionKey);
+      await SharedPreferences.getInstance();
     } catch (_) {
-      _root = {};
+      // Ignore in non-platform test harnesses without SharedPreferences
     }
-    if (_root['ready'] != true) _initEmpty();
-    _ready = true;
+    _loaded = true;
+  }
+
+  void _emit() {
+    _tick++;
+    if (!_controller.isClosed) _controller.add(_tick);
+  }
+
+  void reset() {
+    _loaded = true;
+    sessionUid = null;
+    _settings = const MonetizationSettings();
+    _users.clear();
+    _passwords.clear();
+    _technicians.clear();
+    _missions.clear();
+    _messages.clear();
+    _payments.clear();
+    _ledger.clear();
+    _entitlements.clear();
+    _disputes.clear();
+    _kycReviews.clear();
+    _seq = 0;
+    _emit();
+    if (!_sessionBus.isClosed) _sessionBus.add(null);
+  }
+
+  String _nextId(String prefix) {
+    _seq++;
+    return '$prefix-$_seq';
+  }
+
+  Stream<T> watch<T>(T Function() select) async* {
+    yield select();
+    await for (final _ in _controller.stream) {
+      yield select();
+    }
   }
 
   Stream<String?> watchSession() async* {
@@ -53,25 +87,119 @@ class LocalStore {
     yield* _sessionBus.stream;
   }
 
-  Stream<T> watch<T>(T Function() read) async* {
-    yield read();
-    await for (final _ in _dataBus.stream) {
-      yield read();
+  AppUser? profile(String uid) => _users[uid];
+
+  Stream<AppUser?> watchProfile(String uid) => watch(() => _users[uid]);
+
+  TechnicianProfile? technician(String uid) => _technicians[uid];
+
+  Stream<TechnicianProfile?> watchTechnician(String uid) =>
+      watch(() => _technicians[uid]);
+
+  List<AppUser> users() => _users.values.toList()
+    ..sort((a, b) => (b.createdAt ?? DateTime(2000))
+        .compareTo(a.createdAt ?? DateTime(2000)));
+
+  List<TechnicianProfile> allTechnicians() => _technicians.values.toList()
+    ..sort((a, b) => (b.createdAt ?? DateTime(2000))
+        .compareTo(a.createdAt ?? DateTime(2000)));
+
+  List<TechnicianProfile> availableTechnicians() =>
+      _technicians.values.where((t) => t.verified && t.available).toList();
+
+  List<TechnicianProfile> pendingTechnicians() => _technicians.values
+      .where((t) =>
+          t.verificationStatus == 'pending' ||
+          t.verificationStatus == 'under_review')
+      .toList();
+
+  List<Mission> missions({
+    String? clientId,
+    String? technicianId,
+    String? status,
+  }) {
+    final items = _missions.values.where((m) {
+      if (clientId != null && m.clientId != clientId) return false;
+      if (technicianId != null && m.technicianId != technicianId) return false;
+      if (status != null && m.status != status) return false;
+      return true;
+    }).toList();
+    items.sort((a, b) => (b.createdAt ?? DateTime(2000))
+        .compareTo(a.createdAt ?? DateTime(2000)));
+    return items;
+  }
+
+  Mission? oneMission(String id) => _missions[id];
+
+  List<ChatMessage> messages(String missionId) =>
+      List<ChatMessage>.from(_messages[missionId] ?? const []);
+
+  MonetizationSettings settings() => _settings;
+
+  List<KycReviewEntry> kycReviews(String uid) => _kycReviews
+      .where((r) => r.technicianId == uid)
+      .toList()
+    ..sort((a, b) => (b.createdAt ?? DateTime(2000))
+        .compareTo(a.createdAt ?? DateTime(2000)));
+
+  List<TechnicianEntitlement> entitlements(String uid) => _entitlements
+      .where((e) => e.technicianId == uid)
+      .toList()
+    ..sort((a, b) => (b.createdAt ?? DateTime(2000))
+        .compareTo(a.createdAt ?? DateTime(2000)));
+
+  List<FinancialLedgerEntry> ledger({String? technicianId}) => _ledger
+      .where((e) => technicianId == null || e.technicianId == technicianId)
+      .toList()
+    ..sort((a, b) => (b.createdAt ?? DateTime(2000))
+        .compareTo(a.createdAt ?? DateTime(2000)));
+
+  List<MissionDispute> disputes({String? missionId}) => _disputes
+      .where((d) => missionId == null || d.missionId == missionId)
+      .toList()
+    ..sort((a, b) => (b.createdAt ?? DateTime(2000))
+        .compareTo(a.createdAt ?? DateTime(2000)));
+
+  AdminKycDossier adminKycDossier(String uid) {
+    final tech = _technicians[uid];
+    if (tech == null) throw AppException('Dossier introuvable.');
+    return AdminKycDossier(
+      technician: tech,
+      user: _users[uid],
+      reviews: kycReviews(uid),
+    );
+  }
+
+  Map<String, dynamic> stats() {
+    var revenue = 0;
+    for (final m in _missions.values) {
+      if (m.commissionPaid) revenue += m.commissionAmount;
     }
+    return {
+      'missionsCount': _missions.length,
+      'usersCount': _users.length,
+      'revenueXof': revenue,
+      'activeTechnicians':
+          _technicians.values.where((t) => t.verified && t.available).length,
+    };
   }
 
   Future<void> signInEmail(String email, String password) async {
     await load();
-    final account = _account(email);
-    if (account == null || account['password'] != password) {
+    final key = email.trim().toLowerCase();
+    final user = _users.values.cast<AppUser?>().firstWhere(
+          (u) => u?.email?.toLowerCase() == key,
+          orElse: () => null,
+        );
+    if (user == null || _passwords[user.id] != password) {
       throw AppException('E-mail ou mot de passe incorrect.');
     }
-    final uid = account['uid'] as String;
-    final user = _user(uid);
-    if (user?['blocked'] == true) {
+    if (user.blocked) {
       throw AppException('Ce compte est désactivé.');
     }
-    await _setSession(uid);
+    sessionUid = user.id;
+    _emit();
+    if (!_sessionBus.isClosed) _sessionBus.add(sessionUid);
   }
 
   Future<void> registerEmail({
@@ -84,48 +212,56 @@ class LocalStore {
     required List<String> services,
     required int indicativePrice,
     required String bio,
+    String cguVersion = AppConfig.cguVersion,
   }) async {
     await load();
-    final normalized = email.trim().toLowerCase();
-    if (!normalized.contains('@') || !normalized.contains('.')) {
+    final key = email.trim().toLowerCase();
+    if (!key.contains('@') || !key.contains('.')) {
       throw AppException('Adresse e-mail invalide.');
     }
     if (password.length < 8) {
       throw AppException('Mot de passe trop court. 8 caractères minimum.');
     }
-    if (_account(normalized) != null) {
+    if (_users.values.any((u) => u.email?.toLowerCase() == key)) {
       throw AppException('Un compte existe déjà avec cet e-mail.');
     }
     if (!isBfPhone(phone)) {
-      throw AppException(
-        'Numéro invalide. Utilisez un numéro burkinabè, ex. 70 12 34 56.',
-      );
+      throw AppException('Numéro burkinabè invalide.');
     }
-    final uid = _id('user');
+    final uid = _nextId('user');
+    final now = DateTime.now();
     final safeRole = role == 'technician' ? 'technician' : 'client';
-    _putAccount(normalized, uid, password);
-    _writeUser(
-      uid,
+    _passwords[uid] = password;
+    _users[uid] = AppUser(
+      id: uid,
       name: name.trim(),
-      email: normalized,
-      phone: normalizeBfPhone(phone),
       role: safeRole,
+      email: key,
+      phone: normalizeBfPhone(phone),
       city: city,
+      cguVersionAccepted: cguVersion,
+      cguAcceptedAt: now,
+      createdAt: now,
+      lastSeen: now,
     );
     if (safeRole == 'technician') {
-      _writeTechnician(
-        uid,
+      _technicians[uid] = TechnicianProfile(
+        id: uid,
         name: name.trim(),
         services: services.isEmpty ? ['autres'] : services,
         bio: bio.trim(),
         city: city,
         indicativePrice: indicativePrice,
-        verified: false,
-        available: false,
+        commissionRate: _settings.commissionRate,
+        verificationStatus: 'not_submitted',
+        lat: AppConfig.defaultLat,
+        lng: AppConfig.defaultLng,
+        createdAt: now,
       );
     }
+    sessionUid = uid;
     _emit();
-    await _setSession(uid);
+    if (!_sessionBus.isClosed) _sessionBus.add(sessionUid);
   }
 
   Future<void> completeProfile({
@@ -136,150 +272,165 @@ class LocalStore {
     required List<String> services,
     required int indicativePrice,
     required String bio,
+    String cguVersion = AppConfig.cguVersion,
   }) async {
-    await load();
-    final uid = sessionUid;
-    if (uid == null) throw AppException('Session expirée.');
-    if (!isBfPhone(phone)) {
-      throw AppException(
-        'Numéro invalide. Utilisez un numéro burkinabè, ex. 70 12 34 56.',
-      );
-    }
+    final uid = _requireUser();
+    final existing = _users[uid];
+    final now = DateTime.now();
     final safeRole = role == 'technician' ? 'technician' : 'client';
-    final existing = _user(uid) ?? {};
-    _writeUser(
-      uid,
+    _users[uid] = AppUser(
+      id: uid,
       name: name.trim(),
-      email: existing['email'] as String?,
-      phone: normalizeBfPhone(phone),
       role: safeRole,
+      email: existing?.email,
+      phone: normalizeBfPhone(phone),
       city: city,
-      photoUrl: existing['photoUrl'] as String?,
+      cguVersionAccepted: cguVersion,
+      cguAcceptedAt: now,
+      createdAt: existing?.createdAt ?? now,
+      lastSeen: now,
     );
-    if (safeRole == 'technician' && _tech(uid) == null) {
-      _writeTechnician(
-        uid,
+    if (safeRole == 'technician' && !_technicians.containsKey(uid)) {
+      _technicians[uid] = TechnicianProfile(
+        id: uid,
         name: name.trim(),
         services: services.isEmpty ? ['autres'] : services,
         bio: bio.trim(),
         city: city,
         indicativePrice: indicativePrice,
-        verified: false,
-        available: false,
+        commissionRate: _settings.commissionRate,
+        verificationStatus: 'not_submitted',
+        lat: AppConfig.defaultLat,
+        lng: AppConfig.defaultLng,
+        createdAt: now,
       );
     }
     _emit();
   }
 
   Future<void> sendReset(String email) async {
-    await load();
-    if (_account(email) == null) {
-      throw AppException('Aucun compte avec cet e-mail sur ce téléphone.');
+    final key = email.trim().toLowerCase();
+    if (!_users.values.any((u) => u.email?.toLowerCase() == key)) {
+      throw AppException('Aucun compte trouvé pour cet e-mail.');
     }
   }
 
   Future<void> signOut() async {
-    await load();
     sessionUid = null;
-    await _prefs?.remove(_sessionKey);
+    _emit();
     if (!_sessionBus.isClosed) _sessionBus.add(null);
   }
 
-  AppUser? profile(String uid) {
-    final data = _user(uid);
-    if (data == null) return null;
-    return _appUser(uid, data);
-  }
-
-  Stream<AppUser?> watchProfile(String uid) => watch(() => profile(uid));
-
   Future<void> touch(String uid) async {
-    final data = _user(uid);
-    if (data == null) return;
-    data['lastSeen'] = DateTime.now().toIso8601String();
-    _emit();
+    final u = _users[uid];
+    if (u == null) return;
+    _users[uid] = AppUser(
+      id: u.id,
+      name: u.name,
+      role: u.role,
+      email: u.email,
+      phone: u.phone,
+      photoUrl: u.photoUrl,
+      city: u.city,
+      blocked: u.blocked,
+      fcmToken: u.fcmToken,
+      lat: u.lat,
+      lng: u.lng,
+      cguVersionAccepted: u.cguVersionAccepted,
+      cguAcceptedAt: u.cguAcceptedAt,
+      createdAt: u.createdAt,
+      lastSeen: DateTime.now(),
+    );
   }
 
   Future<void> updatePhoto(String uid, String url) async {
-    final data = _user(uid);
-    if (data == null) return;
-    data['photoUrl'] = url;
-    final tech = _tech(uid);
-    if (tech != null) tech['photoUrl'] = url;
+    final u = _users[uid];
+    if (u == null) return;
+    _users[uid] = AppUser(
+      id: u.id,
+      name: u.name,
+      role: u.role,
+      email: u.email,
+      phone: u.phone,
+      photoUrl: url.isEmpty ? null : url,
+      city: u.city,
+      blocked: u.blocked,
+      fcmToken: u.fcmToken,
+      lat: u.lat,
+      lng: u.lng,
+      cguVersionAccepted: u.cguVersionAccepted,
+      cguAcceptedAt: u.cguAcceptedAt,
+      createdAt: u.createdAt,
+      lastSeen: u.lastSeen,
+    );
     _emit();
   }
 
   Future<void> updateLocation(
-    String uid,
-    double lat,
-    double lng,
-    String? city,
-  ) async {
-    final data = _user(uid);
-    if (data == null) return;
-    data['lat'] = lat;
-    data['lng'] = lng;
-    if (city != null && city.isNotEmpty) data['city'] = city;
-    data['lastSeen'] = DateTime.now().toIso8601String();
+      String uid, double lat, double lng, String? city) async {
+    final u = _users[uid];
+    if (u != null) {
+      _users[uid] = AppUser(
+        id: u.id,
+        name: u.name,
+        role: u.role,
+        email: u.email,
+        phone: u.phone,
+        photoUrl: u.photoUrl,
+        city: city ?? u.city,
+        blocked: u.blocked,
+        fcmToken: u.fcmToken,
+        lat: lat,
+        lng: lng,
+        cguVersionAccepted: u.cguVersionAccepted,
+        cguAcceptedAt: u.cguAcceptedAt,
+        createdAt: u.createdAt,
+        lastSeen: DateTime.now(),
+      );
+    }
+    final t = _technicians[uid];
+    if (t != null) {
+      _technicians[uid] = _copyTech(t, lat: lat, lng: lng, city: city ?? t.city);
+    }
     _emit();
-  }
-
-  List<AppUser> users() {
-    final items = _users().entries.map((e) => _appUser(e.key, _asMap(e.value))).toList();
-    items.sort((a, b) => (b.createdAt ?? DateTime(2000)).compareTo(a.createdAt ?? DateTime(2000)));
-    return items;
-  }
-
-  TechnicianProfile? technician(String uid) {
-    final data = _tech(uid);
-    if (data == null) return null;
-    return _technician(uid, data);
-  }
-
-  Stream<TechnicianProfile?> watchTechnician(String uid) =>
-      watch(() => technician(uid));
-
-  List<TechnicianProfile> availableTechnicians() {
-    return _techs()
-        .entries
-        .map((e) => _technician(e.key, _asMap(e.value)))
-        .where((t) => t.verified && t.available)
-        .toList();
-  }
-
-  List<TechnicianProfile> pendingTechnicians() {
-    return _techs()
-        .entries
-        .map((e) => _technician(e.key, _asMap(e.value)))
-        .where((t) => t.verificationStatus == 'pending')
-        .toList();
   }
 
   Future<void> mergeTechnician(String uid, Map<String, dynamic> patch) async {
-    final current = Map<String, dynamic>.from(_tech(uid) ?? const <String, dynamic>{});
-    for (final entry in patch.entries) {
-      current[entry.key] = entry.value;
+    final t = _technicians[uid];
+    if (t == null) return;
+    final nextVerified = patch['verified'] as bool? ?? t.verified;
+    final nextAvailable = patch['available'] as bool? ?? t.available;
+    if (nextAvailable) {
+      if (!nextVerified) {
+        throw AppException('Compte en attente de validation.');
+      }
+      if (t.commissionDue > _settings.debtLimit) {
+        throw AppException(
+          'Plafond de commission due dépassé (${formatFcfa(t.commissionDue)}). Réglez vos commissions pour redevenir disponible.',
+        );
+      }
     }
-    current['updatedAt'] = DateTime.now().toIso8601String();
-    _techs()[uid] = current;
+    _technicians[uid] = _copyTech(
+      t,
+      name: patch['name'] as String?,
+      bio: patch['bio'] as String?,
+      services: (patch['services'] as List?)?.cast<String>(),
+      indicativePrice: patch['indicativePrice'] as int?,
+      city: patch['city'] as String?,
+      photoUrl: patch['photoUrl'] as String?,
+      verified: nextVerified,
+      verificationStatus: patch['verified'] == true &&
+              t.verificationStatus != 'approved'
+          ? 'approved'
+          : null,
+      available: nextAvailable,
+      zoneRadiusKm: (patch['zoneRadiusKm'] as num?)?.toDouble(),
+      lat: (patch['lat'] as num?)?.toDouble(),
+      lng: (patch['lng'] as num?)?.toDouble(),
+      payoutPhone: patch['payoutPhone'] as String?,
+      payoutNetwork: patch['payoutNetwork'] as String?,
+    );
     _emit();
-  }
-
-  List<Mission> missions({String? clientId, String? technicianId, String? status}) {
-    final items = _missions().entries.map((e) => _mission(e.key, _asMap(e.value))).where((m) {
-      if (clientId != null && m.clientId != clientId) return false;
-      if (technicianId != null && m.technicianId != technicianId) return false;
-      if (status != null && m.status != status) return false;
-      return true;
-    }).toList();
-    items.sort((a, b) => (b.createdAt ?? DateTime(2000)).compareTo(a.createdAt ?? DateTime(2000)));
-    return items;
-  }
-
-  Mission? oneMission(String id) {
-    final data = _missions()[id];
-    if (data == null) return null;
-    return _mission(id, _asMap(data));
   }
 
   Future<String> createMission({
@@ -298,54 +449,35 @@ class LocalStore {
     if (description.trim().length < 8) {
       throw AppException('Décrivez le problème en quelques mots.');
     }
-    final id = _id('mission');
-    final client = _user(clientId);
-    _missions()[id] = {
-      'clientId': clientId,
-      'clientName': clientName,
-      'clientPhone': client?['phone'],
-      'technicianId': technicianId,
-      'serviceType': serviceType,
-      'description': description.trim(),
-      'address': address.trim(),
-      'city': city,
-      'lat': lat,
-      'lng': lng,
-      'indicativePrice': indicativePrice,
-      'photoUrl': photoUrl,
-      'status': 'pending',
-      'paymentStatus': 'unpaid',
-      'paymentMethod': 'none',
-      'commissionAmount': 0,
-      'commissionPaid': false,
-      'payoutStatus': 'none',
-      'createdAt': DateTime.now().toIso8601String(),
-      'updatedAt': DateTime.now().toIso8601String(),
-    };
+    final id = _nextId('mission');
+    final now = DateTime.now();
+    final client = _users[clientId];
+    _missions[id] = Mission(
+      id: id,
+      clientId: clientId,
+      clientName: clientName,
+      clientPhone: client?.phone,
+      technicianId: technicianId,
+      serviceType: serviceType,
+      description: description.trim(),
+      address: address.trim(),
+      city: city,
+      lat: lat,
+      lng: lng,
+      photoUrl: photoUrl,
+      indicativePrice: indicativePrice,
+      createdAt: now,
+      updatedAt: now,
+    );
     _emit();
     return id;
   }
 
   Future<void> attachPhoto(String missionId, String url) async {
-    final data = _missions()[missionId];
-    if (data is! Map) return;
-    _asMap(data)['photoUrl'] = url;
+    final m = _missions[missionId];
+    if (m == null) return;
+    _missions[missionId] = _copyMission(m, photoUrl: url);
     _emit();
-  }
-
-  List<ChatMessage> messages(String missionId) {
-    final raw = _messages()[missionId];
-    final list = raw is List ? raw : const [];
-    return list.map((item) {
-      final data = _asMap(item);
-      return ChatMessage(
-        id: data['id'] as String? ?? _id('msg'),
-        senderId: data['senderId'] as String? ?? '',
-        text: data['text'] as String? ?? '',
-        type: data['type'] as String? ?? 'text',
-        createdAt: DateTime.tryParse('${data['createdAt']}'),
-      );
-    }).toList();
   }
 
   Future<void> sendMessage({
@@ -355,563 +487,827 @@ class LocalStore {
   }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
-    final box = _messages();
-    final list = box[missionId] is List ? List<dynamic>.from(box[missionId] as List) : <dynamic>[];
-    list.add({
-      'id': _id('msg'),
-      'senderId': senderId,
-      'text': trimmed,
-      'type': 'text',
-      'createdAt': DateTime.now().toIso8601String(),
-    });
-    box[missionId] = list;
+    final list = _messages.putIfAbsent(missionId, () => []);
+    list.add(ChatMessage(
+      id: _nextId('msg'),
+      senderId: senderId,
+      text: trimmed,
+      createdAt: DateTime.now(),
+    ));
     _emit();
   }
-
-  MonetizationSettings settings() => MonetizationSettings.fromMap(_asMap(_root['settings']));
 
   Future<void> saveSettings(MonetizationSettings settings) async {
-    _root['settings'] = {
-      'commissionRate': settings.commissionRate,
-      'premiumCommissionRate': settings.premiumCommissionRate,
-      'premiumPrice': settings.premiumPrice,
-      'boostPrice': settings.boostPrice,
-      'boostDays': settings.boostDays,
-      'premiumDays': settings.premiumDays,
-      'debtLimit': settings.debtLimit,
-      'allowInAppDigitalSaspay': settings.allowInAppDigitalSaspay,
-    };
+    _settings = settings;
     _emit();
   }
 
-  Map<String, dynamic> stats() {
-    final missionList = missions();
-    final paid = missionList.where((m) => m.paymentStatus == 'paid' || m.paymentStatus == 'cash');
+  Future<Map<String, dynamic>> call(
+      String name, Map<String, dynamic> payload) async {
+    final uid = _requireUser();
+    switch (name) {
+      case 'respondToMission':
+        return _respondToMission(uid, payload);
+      case 'updateMissionStatus':
+        return _updateMissionStatus(uid, payload);
+      case 'declareCashPayment':
+        return _declareCashPayment(uid, payload['missionId'] as String);
+      case 'rateMission':
+        return _rateMission(uid, payload);
+      case 'saveKycDraftSide':
+        return _saveKycDraftSide(uid, payload);
+      case 'clearKycSide':
+        return _clearKycSide(uid, payload);
+      case 'submitKycDossier':
+        return _submitKycDossier(uid, payload);
+      case 'startKycReview':
+        return _startKycReview(uid, payload);
+      case 'reviewKycDossier':
+        return _reviewKycDossier(uid, payload);
+      case 'validateTechnician':
+        return _reviewKycDossier(uid, {
+          'uid': payload['uid'],
+          'decision': payload['approved'] == true ? 'approved' : 'rejected',
+          'note': payload['note'],
+        });
+      case 'openCommissionDispute':
+        return _openDispute(uid, payload);
+      case 'resolveCommissionDispute':
+        return _resolveDispute(uid, payload);
+      case 'acceptCgu':
+        return _acceptCgu(uid, payload);
+      case 'canClaimAdmin':
+        final u = _users[uid];
+        return {
+          'eligible': u?.email != null &&
+              _adminAllowlist.contains(u!.email!.toLowerCase()) &&
+              !_users.values.any((x) => x.isAdmin),
+        };
+      case 'setUserBlocked':
+        final target = _users[payload['uid'] as String];
+        if (target != null) {
+          _users[target.id] = AppUser(
+            id: target.id,
+            name: target.name,
+            role: target.role,
+            email: target.email,
+            phone: target.phone,
+            photoUrl: target.photoUrl,
+            city: target.city,
+            blocked: payload['blocked'] == true,
+            cguVersionAccepted: target.cguVersionAccepted,
+            cguAcceptedAt: target.cguAcceptedAt,
+            createdAt: target.createdAt,
+            lastSeen: target.lastSeen,
+          );
+          _emit();
+        }
+        return {'ok': true};
+      case 'claimAdmin':
+        final u = _users[uid]!;
+        if (u.email == null ||
+            !_adminAllowlist.contains(u.email!.toLowerCase())) {
+          throw AppException('Accès refusé.');
+        }
+        if (_users.values.any((x) => x.isAdmin)) {
+          throw AppException('Un administrateur existe déjà.');
+        }
+        _users[uid] = AppUser(
+          id: u.id,
+          name: u.name,
+          role: 'admin',
+          email: u.email,
+          phone: u.phone,
+          city: u.city,
+          cguVersionAccepted: u.cguVersionAccepted,
+          cguAcceptedAt: u.cguAcceptedAt,
+          createdAt: u.createdAt,
+          lastSeen: u.lastSeen,
+        );
+        _emit();
+        return {'ok': true};
+      case 'createPayment':
+        return _createPayment(uid, payload);
+      case 'verifyPayment':
+        return _verifyPayment(uid, payload['paymentId'] as String);
+      case 'listPaymentNetworks':
+        return {
+          'networks': [
+            {'code': 'ORANGE_BF', 'name': 'Orange Money BF'},
+            {'code': 'MOOV_BF', 'name': 'Moov Money BF'},
+            {'code': 'TELECEL_BF', 'name': 'Telecel Money BF'},
+          ],
+        };
+      case 'confirmPaymentOtp':
+        return _verifyPayment(uid, payload['paymentId'] as String);
+      case 'deleteMyAccount':
+        _users.remove(uid);
+        _technicians.remove(uid);
+        sessionUid = null;
+        _emit();
+        if (!_sessionBus.isClosed) _sessionBus.add(null);
+        return {'ok': true};
+      case 'sendPush':
+        return {'ok': true, 'sent': 1};
+      default:
+        throw AppException('Opération inconnue.');
+    }
+  }
+
+  Map<String, dynamic> _respondToMission(
+      String uid, Map<String, dynamic> payload) {
+    final m = _missions[payload['missionId'] as String];
+    final tech = _technicians[uid];
+    if (m == null || tech == null) throw AppException('Mission introuvable.');
+    if (m.status != 'pending') throw AppException('Mission déjà attribuée.');
+    final accept = payload['accept'] == true;
+    if (accept && !tech.verified) {
+      throw AppException('Compte en attente de validation.');
+    }
+    if (accept && tech.commissionDue > _settings.debtLimit) {
+      throw AppException('Plafond de commission due dépassé.');
+    }
+    if (!accept) {
+      _missions[m.id] = _copyMission(m, status: 'refused');
+    } else {
+      final agreed = (payload['agreedPrice'] as int?) ?? m.indicativePrice;
+      _missions[m.id] = _copyMission(
+        m,
+        technicianId: uid,
+        technicianName: tech.name,
+        technicianPhone: _users[uid]?.phone,
+        agreedPrice: agreed,
+        status: 'accepted',
+      );
+    }
+    _emit();
+    return {'ok': true, 'status': accept ? 'accepted' : 'refused'};
+  }
+
+  Map<String, dynamic> _updateMissionStatus(
+      String uid, Map<String, dynamic> payload) {
+    final m = _missions[payload['missionId'] as String];
+    if (m == null) throw AppException('Mission introuvable.');
+    final next = payload['status'] as String;
+    if (next == 'cancelled') {
+      if (m.clientId != uid && m.technicianId != uid) {
+        throw AppException('Action non autorisée.');
+      }
+      _missions[m.id] = _copyMission(
+        m,
+        status: 'cancelled',
+        cancelReason: payload['reason'] as String?,
+      );
+      _emit();
+      return {'ok': true};
+    }
+    if (m.technicianId != uid) throw AppException('Action non autorisée.');
+    const allowed = {
+      'accepted': 'en_route',
+      'en_route': 'in_progress',
+      'in_progress': 'completed',
+    };
+    if (allowed[m.status] != next) {
+      throw AppException('Transition de statut invalide.');
+    }
+    _missions[m.id] = _copyMission(m, status: next);
+    _emit();
+    return {'ok': true};
+  }
+
+  Map<String, dynamic> _declareCashPayment(String uid, String missionId) {
+    final m = _missions[missionId];
+    if (m == null) throw AppException('Mission introuvable.');
+    if (m.clientId != uid && m.technicianId != uid) {
+      throw AppException('Action non autorisée.');
+    }
+    if (m.status != 'completed') {
+      throw AppException('La mission doit être terminée.');
+    }
+    if (m.paymentStatus == 'paid' || m.paymentStatus == 'cash') {
+      return {'ok': true, 'alreadyRecorded': true};
+    }
+    final tech = m.technicianId == null ? null : _technicians[m.technicianId!];
+    final rate = tech != null && tech.isPremium
+        ? _settings.premiumCommissionRate
+        : _settings.commissionRate;
+    final commission = commissionOf(m.billablePrice, rate);
+    _missions[m.id] = _copyMission(
+      m,
+      paymentStatus: 'cash',
+      paymentMethod: 'cash',
+      commissionAmount: commission,
+      commissionPaid: false,
+      payoutStatus: 'cash_direct',
+    );
+    if (tech != null) {
+      final newDue = tech.commissionDue + commission;
+      _technicians[tech.id] = _copyTech(
+        tech,
+        totalEarnings: tech.totalEarnings + m.billablePrice,
+        commissionDue: newDue,
+        available: newDue > _settings.debtLimit ? false : tech.available,
+      );
+      _ledger.add(FinancialLedgerEntry(
+        id: _nextId('led'),
+        eventType: 'cash_declared',
+        technicianId: tech.id,
+        clientId: m.clientId,
+        missionId: m.id,
+        grossAmount: m.billablePrice,
+        commissionRate: rate,
+        commissionDelta: commission,
+        netAmount: m.billablePrice - commission,
+        balanceAfter: newDue,
+        note: 'Paiement espèces déclaré',
+        createdAt: DateTime.now(),
+      ));
+    }
+    _emit();
+    return {'ok': true, 'commissionAmount': commission};
+  }
+
+  Map<String, dynamic> _rateMission(String uid, Map<String, dynamic> payload) {
+    final m = _missions[payload['missionId'] as String];
+    if (m == null || m.clientId != uid) {
+      throw AppException('Action non autorisée.');
+    }
+    if (m.status != 'completed') {
+      throw AppException('Note possible uniquement après intervention.');
+    }
+    if (m.rating != null) {
+      throw AppException('Vous avez déjà noté cette intervention.');
+    }
+    final rating = payload['rating'] as int;
+    _missions[m.id] = _copyMission(
+      m,
+      rating: rating,
+      review: payload['review'] as String?,
+    );
+    if (m.technicianId != null) {
+      final t = _technicians[m.technicianId!];
+      if (t != null) {
+        final nextCount = t.reviewCount + 1;
+        final nextRating = ((t.rating * t.reviewCount) + rating) / nextCount;
+        _technicians[t.id] =
+            _copyTech(t, rating: nextRating, reviewCount: nextCount);
+      }
+    }
+    _emit();
+    return {'ok': true};
+  }
+
+  Map<String, dynamic> _saveKycDraftSide(
+      String uid, Map<String, dynamic> payload) {
+    final t = _technicians[uid];
+    if (t == null) throw AppException('Profil dépanneur introuvable.');
+    if (t.isKycLocked) {
+      throw AppException(
+          'Votre dossier est verrouillé pendant ou après validation.');
+    }
+    final side = payload['side'] as String;
+    final path = payload['path'] as String;
+    final docType = payload['docType'] as String? ?? t.kycDocumentType;
+    final mime = payload['mime'] as String? ?? 'image/jpeg';
+    final size = payload['size'] as int? ?? 0;
+    final now = DateTime.now();
+
+    final front = side == 'front' ? path : t.idDocumentFrontPath;
+    final back = side == 'back' ? path : t.idDocumentBackPath;
+    final nextStatus = t.verificationStatus == 'rejected' ||
+            t.verificationStatus == 'resubmission_required'
+        ? t.verificationStatus
+        : 'incomplete';
+
+    _technicians[uid] = _copyTech(
+      t,
+      kycDocumentType: docType,
+      idDocumentPath: front ?? t.idDocumentPath,
+      idDocumentFrontPath: front,
+      idDocumentBackPath: back,
+      kycFrontMime: side == 'front' ? mime : t.kycFrontMime,
+      kycFrontSize: side == 'front' ? size : t.kycFrontSize,
+      kycFrontUpdatedAt: side == 'front' ? now : t.kycFrontUpdatedAt,
+      kycBackMime: side == 'back' ? mime : t.kycBackMime,
+      kycBackSize: side == 'back' ? size : t.kycBackSize,
+      kycBackUpdatedAt: side == 'back' ? now : t.kycBackUpdatedAt,
+      verificationStatus: nextStatus,
+      kycLastModifiedAt: now,
+    );
+    _emit();
+    return {'ok': true, 'status': nextStatus};
+  }
+
+  Map<String, dynamic> _clearKycSide(String uid, Map<String, dynamic> payload) {
+    final t = _technicians[uid];
+    if (t == null) throw AppException('Profil dépanneur introuvable.');
+    if (t.isKycLocked || t.verificationStatus == 'pending') {
+      throw AppException(
+          'Impossible de supprimer une pièce pendant la vérification.');
+    }
+    final side = payload['side'] as String;
+    final front = side == 'front' ? null : t.idDocumentFrontPath;
+    final back = side == 'back' ? null : t.idDocumentBackPath;
+    final nextStatus =
+        (front == null && back == null) ? 'not_submitted' : 'incomplete';
+    _technicians[uid] = _copyTech(
+      t,
+      clearFront: side == 'front',
+      clearBack: side == 'back',
+      verificationStatus: nextStatus,
+      kycLastModifiedAt: DateTime.now(),
+    );
+    _emit();
+    return {'ok': true, 'status': nextStatus};
+  }
+
+  Map<String, dynamic> _submitKycDossier(
+      String uid, Map<String, dynamic> payload) {
+    final t = _technicians[uid];
+    if (t == null) throw AppException('Profil dépanneur introuvable.');
+    if (!t.hasBothSides) {
+      throw AppException(
+          'Veuillez téléverser le recto et le verso avant soumission.');
+    }
+    if (t.verificationStatus == 'approved') {
+      throw AppException('Dossier déjà validé.');
+    }
+    final now = DateTime.now();
+    _technicians[uid] = _copyTech(
+      t,
+      kycDocumentType: payload['docType'] as String? ?? t.kycDocumentType,
+      verificationStatus: 'pending',
+      clearRejectionNote: true,
+      kycSubmittedAt: now,
+      kycLastModifiedAt: now,
+    );
+    _emit();
+    return {'ok': true, 'status': 'pending'};
+  }
+
+  Map<String, dynamic> _startKycReview(
+      String adminId, Map<String, dynamic> payload) {
+    final actor = _users[adminId];
+    if (actor == null || !actor.isAdmin) {
+      throw AppException('Réservé à l’administration.');
+    }
+    final uid = payload['uid'] as String;
+    final t = _technicians[uid];
+    if (t == null) throw AppException('Dossier introuvable.');
+    if (t.verificationStatus != 'pending' &&
+        t.verificationStatus != 'under_review') {
+      throw AppException('Ce dossier n’est pas prêt pour analyse.');
+    }
+    _technicians[uid] = _copyTech(
+      t,
+      verificationStatus: 'under_review',
+      kycReviewedBy: adminId,
+    );
+    _kycReviews.add(KycReviewEntry(
+      id: _nextId('kycr'),
+      technicianId: uid,
+      adminId: adminId,
+      action: 'under_review',
+      documentType: t.kycDocumentType,
+      frontPath: t.idDocumentFrontPath,
+      backPath: t.idDocumentBackPath,
+      createdAt: DateTime.now(),
+    ));
+    _emit();
+    return {'ok': true};
+  }
+
+  Map<String, dynamic> _reviewKycDossier(
+      String adminId, Map<String, dynamic> payload) {
+    final actor = _users[adminId];
+    if (actor == null || !actor.isAdmin) {
+      throw AppException('Réservé à l’administration.');
+    }
+    final uid = payload['uid'] as String;
+    final decision = payload['decision'] as String;
+    final note = (payload['note'] as String?)?.trim();
+    final t = _technicians[uid];
+    if (t == null) throw AppException('Dossier introuvable.');
+    if (decision == 'approved' && !t.hasBothSides) {
+      throw AppException('Recto et verso requis pour valider ce dossier.');
+    }
+    if (decision != 'approved' && (note == null || note.isEmpty)) {
+      throw AppException('Indiquez le motif de refus ou de resoumission.');
+    }
+    final now = DateTime.now();
+    _technicians[uid] = _copyTech(
+      t,
+      verified: decision == 'approved',
+      available: decision == 'approved' ? t.available : false,
+      verificationStatus: decision,
+      rejectionNote: decision == 'approved' ? null : note,
+      clearRejectionNote: decision == 'approved',
+      kycReviewedAt: now,
+      kycReviewedBy: adminId,
+    );
+    _kycReviews.add(KycReviewEntry(
+      id: _nextId('kycr'),
+      technicianId: uid,
+      adminId: adminId,
+      action: decision,
+      note: decision == 'approved' ? null : note,
+      documentType: t.kycDocumentType,
+      frontPath: t.idDocumentFrontPath,
+      backPath: t.idDocumentBackPath,
+      createdAt: now,
+    ));
+    _emit();
+    return {'ok': true, 'status': decision};
+  }
+
+  Map<String, dynamic> _openDispute(String uid, Map<String, dynamic> payload) {
+    final missionId = payload['missionId'] as String;
+    final reason = (payload['reason'] as String? ?? '').trim();
+    if (reason.length < 5) {
+      throw AppException('Décrivez le motif du litige (5 caractères min).');
+    }
+    final d = MissionDispute(
+      id: _nextId('disp'),
+      missionId: missionId,
+      openedBy: uid,
+      reason: reason,
+      claimedAmount: payload['claimedAmount'] as int?,
+      status: 'open',
+      createdAt: DateTime.now(),
+    );
+    _disputes.add(d);
+    _ledger.add(FinancialLedgerEntry(
+      id: _nextId('led'),
+      eventType: 'dispute_opened',
+      technicianId: _missions[missionId]?.technicianId,
+      missionId: missionId,
+      note: reason,
+      createdAt: DateTime.now(),
+    ));
+    _emit();
+    return {'ok': true, 'disputeId': d.id};
+  }
+
+  Map<String, dynamic> _resolveDispute(
+      String adminId, Map<String, dynamic> payload) {
+    final actor = _users[adminId];
+    if (actor == null || !actor.isAdmin) {
+      throw AppException('Réservé à l’administration.');
+    }
+    final id = payload['disputeId'] as String;
+    final idx = _disputes.indexWhere((d) => d.id == id);
+    if (idx < 0) throw AppException('Litige introuvable.');
+    final old = _disputes[idx];
+    final status = payload['status'] as String;
+    final delta = payload['adjustmentDelta'] as int? ?? 0;
+    final note = payload['note'] as String?;
+    _disputes[idx] = MissionDispute(
+      id: old.id,
+      missionId: old.missionId,
+      openedBy: old.openedBy,
+      reason: old.reason,
+      claimedAmount: old.claimedAmount,
+      status: status,
+      resolutionNote: note,
+      resolvedBy: adminId,
+      resolvedAt: DateTime.now(),
+      createdAt: old.createdAt,
+    );
+    final m = _missions[old.missionId];
+    if (m?.technicianId != null && delta != 0) {
+      final tech = _technicians[m!.technicianId!]!;
+      final nextDue = (tech.commissionDue + delta).clamp(0, 1 << 30);
+      _technicians[tech.id] = _copyTech(tech, commissionDue: nextDue);
+      _ledger.add(FinancialLedgerEntry(
+        id: _nextId('led'),
+        eventType: delta < 0 ? 'correction_credit' : 'correction_debit',
+        technicianId: tech.id,
+        missionId: m.id,
+        commissionDelta: delta,
+        balanceAfter: nextDue,
+        note: note ?? 'Résolution de litige',
+        createdAt: DateTime.now(),
+      ));
+    }
+    _emit();
+    return {'ok': true};
+  }
+
+  Map<String, dynamic> _acceptCgu(String uid, Map<String, dynamic> payload) {
+    final u = _users[uid];
+    if (u == null) throw AppException('Profil introuvable.');
+    final version = payload['version'] as String? ?? _settings.cguVersion;
+    _users[uid] = AppUser(
+      id: u.id,
+      name: u.name,
+      role: u.role,
+      email: u.email,
+      phone: u.phone,
+      photoUrl: u.photoUrl,
+      city: u.city,
+      blocked: u.blocked,
+      fcmToken: u.fcmToken,
+      lat: u.lat,
+      lng: u.lng,
+      cguVersionAccepted: version,
+      cguAcceptedAt: DateTime.now(),
+      createdAt: u.createdAt,
+      lastSeen: u.lastSeen,
+    );
+    _emit();
+    return {'ok': true, 'cguVersion': version};
+  }
+
+  Map<String, dynamic> _createPayment(
+      String uid, Map<String, dynamic> payload) {
+    final kind = payload['kind'] as String;
+    if ((kind == 'subscription' || kind == 'boost') &&
+        !_settings.allowInAppDigitalSaspay &&
+        payload['source'] != 'web_portal') {
+      throw AppException(
+          'Activation disponible via votre espace web Go Dépanne.');
+    }
+    var amount = 0;
+    if (kind == 'mission') {
+      final m = _missions[payload['missionId'] as String];
+      if (m == null) throw AppException('Mission introuvable.');
+      amount = m.billablePrice;
+    } else if (kind == 'commission_settlement') {
+      final tech = _technicians[uid];
+      final due = tech?.commissionDue ?? 0;
+      if (due < AppConfig.minPayment) {
+        throw AppException('Aucune commission à régler.');
+      }
+      amount = (payload['amount'] as int?) ?? due;
+      if (amount > due) amount = due;
+    } else if (kind == 'subscription') {
+      amount = _settings.premiumPrice;
+    } else if (kind == 'boost') {
+      amount = _settings.boostPrice;
+    }
+    final id = _nextId('pay');
+    _payments[id] = {
+      'id': id,
+      'userId': uid,
+      'kind': kind,
+      'missionId': payload['missionId'],
+      'amount': amount,
+      'status': 'pending',
+    };
     return {
-      'missionsCount': missionList.length,
-      'revenueXof': paid.fold<int>(0, (sum, m) => sum + m.billablePrice),
-      'usersCount': _users().length,
-      'activeTechnicians': availableTechnicians().length,
+      'paymentId': id,
+      'status': 'pending',
+      'amount': amount,
+      'mode': payload['channel'] == 'softpay' ? 'softpay' : 'checkout',
+      'checkoutUrl': null,
+      'requiresOtp': false,
     };
   }
 
-  Future<Map<String, dynamic>> call(String name, Map<String, dynamic> data) async {
-    await load();
+  Map<String, dynamic> _verifyPayment(String uid, String paymentId) {
+    final payment = _payments[paymentId];
+    if (payment == null) throw AppException('Paiement introuvable.');
+    if (payment['status'] == 'paid') return {'status': 'paid', 'paid': true};
+    payment['status'] = 'paid';
+    final kind = payment['kind'] as String;
+    final amount = payment['amount'] as int;
+    final now = DateTime.now();
+
+    if (kind == 'mission') {
+      final m = _missions[payment['missionId'] as String]!;
+      final tech =
+          m.technicianId == null ? null : _technicians[m.technicianId!];
+      final rate = tech != null && tech.isPremium
+          ? _settings.premiumCommissionRate
+          : _settings.commissionRate;
+      final commission = commissionOf(m.billablePrice, rate);
+      _missions[m.id] = _copyMission(
+        m,
+        paymentStatus: 'paid',
+        paymentMethod: 'saspay',
+        commissionAmount: commission,
+        commissionPaid: true,
+        payoutStatus: 'credited',
+      );
+      if (tech != null) {
+        _technicians[tech.id] = _copyTech(
+          tech,
+          totalEarnings: tech.totalEarnings + m.billablePrice - commission,
+        );
+        _ledger.add(FinancialLedgerEntry(
+          id: _nextId('led'),
+          eventType: 'mission_saspay_paid',
+          technicianId: tech.id,
+          clientId: m.clientId,
+          missionId: m.id,
+          paymentId: paymentId,
+          grossAmount: m.billablePrice,
+          commissionRate: rate,
+          commissionDelta: 0,
+          netAmount: m.billablePrice - commission,
+          balanceAfter: tech.commissionDue,
+          note: 'Paiement SasPay vérifié',
+          createdAt: now,
+        ));
+      }
+    } else if (kind == 'commission_settlement') {
+      final t = _technicians[uid]!;
+      final settled = amount > t.commissionDue ? t.commissionDue : amount;
+      final nextDue = t.commissionDue - settled;
+      _technicians[uid] = _copyTech(t, commissionDue: nextDue);
+      _ledger.add(FinancialLedgerEntry(
+        id: _nextId('led'),
+        eventType: 'commission_settled',
+        technicianId: uid,
+        paymentId: paymentId,
+        grossAmount: settled,
+        commissionDelta: -settled,
+        netAmount: settled,
+        balanceAfter: nextDue,
+        note: 'Règlement de commission via SasPay',
+        createdAt: now,
+      ));
+    } else if (kind == 'subscription') {
+      final t = _technicians[uid]!;
+      final base = t.isPremium ? t.premiumUntil! : now;
+      final until = base.add(Duration(days: _settings.premiumDays));
+      _technicians[uid] = _copyTech(
+        t,
+        premiumUntil: until,
+        commissionRate: _settings.premiumCommissionRate,
+      );
+      _entitlements.add(TechnicianEntitlement(
+        id: _nextId('ent'),
+        technicianId: uid,
+        kind: 'subscription',
+        source: 'saspay_web',
+        amount: _settings.premiumPrice,
+        days: _settings.premiumDays,
+        startsAt: base,
+        expiresAt: until,
+        createdAt: now,
+      ));
+    } else if (kind == 'boost') {
+      final t = _technicians[uid]!;
+      final base = t.isFeatured ? t.featuredUntil! : now;
+      final until = base.add(Duration(days: _settings.boostDays));
+      _technicians[uid] = _copyTech(t, featuredUntil: until);
+      _entitlements.add(TechnicianEntitlement(
+        id: _nextId('ent'),
+        technicianId: uid,
+        kind: 'boost',
+        source: 'saspay_web',
+        amount: _settings.boostPrice,
+        days: _settings.boostDays,
+        startsAt: base,
+        expiresAt: until,
+        createdAt: now,
+      ));
+    }
+    _emit();
+    return {'status': 'paid', 'paid': true};
+  }
+
+  String _requireUser() {
     final uid = sessionUid;
     if (uid == null) throw AppException('Session expirée.');
-    final user = _user(uid);
-    if (user == null) throw AppException('Profil introuvable.');
-    if (user['blocked'] == true) throw AppException('Ce compte est désactivé.');
-    switch (name) {
-      case 'listPaymentNetworks':
-      case 'createPayment':
-      case 'verifyPayment':
-      case 'confirmPaymentOtp':
-        throw AppException(
-          'Le paiement mobile est indisponible hors connexion. Réessayez quand le réseau revient.',
-        );
-      case 'respondToMission':
-        return _respond(uid, user, data);
-      case 'updateMissionStatus':
-        return _updateStatus(uid, user, data);
-      case 'declareCashPayment':
-        return _cash(uid, data);
-      case 'rateMission':
-        return _rate(uid, data);
-      case 'validateTechnician':
-        return _validate(uid, user, data);
-      case 'setUserBlocked':
-        return _block(uid, user, data);
-      case 'deleteMyAccount':
-        return _delete(uid);
-      case 'claimAdmin':
-        return _claimAdmin(uid, user);
-      default:
-        throw AppException('Opération indisponible sans Supabase : $name.');
-    }
+    return uid;
   }
 
-  Map<String, dynamic> _respond(
-    String uid,
-    Map<String, dynamic> user,
-    Map<String, dynamic> data,
-  ) {
-    if (user['role'] != 'technician') {
-      throw AppException('Réservé aux dépanneurs.');
-    }
-    final tech = _tech(uid);
-    if (tech == null || tech['verified'] != true) {
-      throw AppException('Votre dossier doit être validé avant d’accepter une mission.');
-    }
-    if ((tech['commissionDue'] as num? ?? 0) > settings().debtLimit) {
-      throw AppException('Réglez d’abord la commission due.');
-    }
-    final mission = _asMap(_missions()[data['missionId']]);
-    if (mission.isEmpty) throw AppException('Mission introuvable.');
-    if (mission['status'] != 'pending') {
-      throw AppException('Cette demande n’est plus disponible.');
-    }
-    final assigned = mission['technicianId'] as String?;
-    if (assigned != null && assigned.isNotEmpty && assigned != uid) {
-      throw AppException('Cette demande est adressée à un autre dépanneur.');
-    }
-    if (data['accept'] != true) {
-      if (assigned == uid) mission['status'] = 'refused';
-      mission['updatedAt'] = DateTime.now().toIso8601String();
-      _missions()[data['missionId']] = mission;
-      _emit();
-      return {'ok': true, 'status': 'refused'};
-    }
-    if (assigned == null || assigned.isEmpty) {
-      final km = distanceKm(
-        (tech['lat'] as num?)?.toDouble() ?? AppConfig.defaultLat,
-        (tech['lng'] as num?)?.toDouble() ?? AppConfig.defaultLng,
-        (mission['lat'] as num?)?.toDouble() ?? 0,
-        (mission['lng'] as num?)?.toDouble() ?? 0,
-      );
-      if (km > ((tech['zoneRadiusKm'] as num?)?.toDouble() ?? 15)) {
-        throw AppException('Cette demande est hors de votre zone.');
-      }
-    }
-    final price = max(100, (data['agreedPrice'] as num?)?.toInt() ?? (mission['indicativePrice'] as num?)?.toInt() ?? 0);
-    final client = _user(mission['clientId'] as String? ?? '');
-    mission
-      ..['status'] = 'accepted'
-      ..['technicianId'] = uid
-      ..['technicianName'] = tech['name'] ?? user['name']
-      ..['technicianPhone'] = user['phone']
-      ..['clientPhone'] = client?['phone']
-      ..['agreedPrice'] = price
-      ..['updatedAt'] = DateTime.now().toIso8601String();
-    _missions()[data['missionId']] = mission;
-    _addSystem(data['missionId'] as String, '${tech['name'] ?? 'Le dépanneur'} a accepté. Prix confirmé : $price F CFA.');
-    _emit();
-    return {'ok': true, 'status': 'accepted'};
-  }
-
-  Map<String, dynamic> _updateStatus(
-    String uid,
-    Map<String, dynamic> user,
-    Map<String, dynamic> data,
-  ) {
-    final status = data['status'] as String?;
-    final mission = _asMap(_missions()[data['missionId']]);
-    if (mission.isEmpty || status == null) throw AppException('Mission introuvable.');
-    final adminUser = user['role'] == 'admin';
-    const next = {
-      'accepted': ['en_route'],
-      'en_route': ['in_progress'],
-      'in_progress': ['completed'],
-    };
-    if (status == 'cancelled') {
-      if (!adminUser && mission['clientId'] != uid) {
-        throw AppException('Seul le client peut annuler.');
-      }
-      if (!adminUser && mission['status'] != 'pending' && mission['status'] != 'accepted') {
-        throw AppException('Cette demande ne peut plus être annulée.');
-      }
-    } else if (!adminUser) {
-      if (mission['technicianId'] != uid) throw AppException('Mission non assignée.');
-      if (!(next[mission['status']] ?? const <String>[]).contains(status)) {
-        throw AppException('Changement de statut impossible.');
-      }
-    }
-    final price = (mission['agreedPrice'] as num?)?.toInt() ?? (mission['indicativePrice'] as num?)?.toInt() ?? 0;
-    final tech = _tech(mission['technicianId'] as String? ?? '') ?? {};
-    final rate = _isPremium(tech) ? settings().premiumCommissionRate : settings().commissionRate;
-    mission
-      ..['status'] = status
-      ..['cancelReason'] = data['reason']
-      ..['commissionAmount'] = status == 'completed' ? commissionOf(price, rate) : mission['commissionAmount'] ?? 0
-      ..['updatedAt'] = DateTime.now().toIso8601String();
-    _missions()[data['missionId']] = mission;
-    _emit();
-    return {'ok': true};
-  }
-
-  Map<String, dynamic> _cash(String uid, Map<String, dynamic> data) {
-    final mission = _asMap(_missions()[data['missionId']]);
-    if (mission.isEmpty) throw AppException('Mission introuvable.');
-    if (mission['clientId'] != uid && mission['technicianId'] != uid) {
-      throw AppException('Cette mission ne vous concerne pas.');
-    }
-    if (mission['status'] != 'completed') {
-      throw AppException('Terminez d’abord l’intervention.');
-    }
-    if (mission['paymentStatus'] == 'paid' || mission['paymentStatus'] == 'cash') {
-      throw AppException('Le paiement est déjà enregistré.');
-    }
-    final price = (mission['agreedPrice'] as num?)?.toInt() ?? (mission['indicativePrice'] as num?)?.toInt() ?? 0;
-    final techId = mission['technicianId'] as String?;
-    final tech = techId == null ? <String, dynamic>{} : (_tech(techId) ?? {});
-    final rate = _isPremium(tech) ? settings().premiumCommissionRate : settings().commissionRate;
-    final commission = commissionOf(price, rate);
-    mission
-      ..['paymentStatus'] = 'cash'
-      ..['paymentMethod'] = 'cash'
-      ..['commissionAmount'] = commission
-      ..['commissionPaid'] = false
-      ..['updatedAt'] = DateTime.now().toIso8601String();
-    _missions()[data['missionId']] = mission;
-    if (techId != null && tech.isNotEmpty) {
-      tech['totalEarnings'] = (tech['totalEarnings'] as num? ?? 0).toInt() + price;
-      tech['commissionDue'] = (tech['commissionDue'] as num? ?? 0).toInt() + commission;
-      _techs()[techId] = tech;
-    }
-    _emit();
-    return {'ok': true, 'commission': commission};
-  }
-
-  Map<String, dynamic> _rate(String uid, Map<String, dynamic> data) {
-    final rating = (data['rating'] as num?)?.toInt() ?? 0;
-    if (rating < 1 || rating > 5) throw AppException('Note entre 1 et 5.');
-    final mission = _asMap(_missions()[data['missionId']]);
-    if (mission.isEmpty) throw AppException('Mission introuvable.');
-    if (mission['clientId'] != uid) throw AppException('Seul le client note.');
-    if (mission['status'] != 'completed') throw AppException('Mission non terminée.');
-    if (mission['rating'] != null) throw AppException('Avis déjà publié.');
-    final techId = mission['technicianId'] as String?;
-    if (techId == null) throw AppException('Dépanneur introuvable.');
-    final tech = _tech(techId);
-    if (tech == null) throw AppException('Dépanneur introuvable.');
-    final count = (tech['reviewCount'] as num?)?.toInt() ?? 0;
-    final current = (tech['rating'] as num?)?.toDouble() ?? 0;
-    final next = ((current * count) + rating) / (count + 1);
-    mission
-      ..['rating'] = rating
-      ..['review'] = '${data['review'] ?? ''}'.length > 500
-          ? '${data['review']}'.substring(0, 500)
-          : '${data['review'] ?? ''}'
-      ..['updatedAt'] = DateTime.now().toIso8601String();
-    tech['rating'] = (next * 10).round() / 10;
-    tech['reviewCount'] = count + 1;
-    _missions()[data['missionId']] = mission;
-    _techs()[techId] = tech;
-    _emit();
-    return {'ok': true};
-  }
-
-  Map<String, dynamic> _validate(
-    String uid,
-    Map<String, dynamic> user,
-    Map<String, dynamic> data,
-  ) {
-    if (user['role'] != 'admin') throw AppException('Réservé à l’administration.');
-    final target = data['uid'] as String?;
-    if (target == null || _tech(target) == null) throw AppException('Dépanneur manquant.');
-    final approved = data['approved'] == true;
-    final tech = _tech(target)!;
-    tech
-      ..['verified'] = approved
-      ..['verificationStatus'] = approved ? 'approved' : 'rejected'
-      ..['rejectionNote'] = approved ? null : '${data['note'] ?? ''}'
-      ..['updatedAt'] = DateTime.now().toIso8601String();
-    _techs()[target] = tech;
-    _emit();
-    return {'ok': true};
-  }
-
-  Map<String, dynamic> _block(
-    String uid,
-    Map<String, dynamic> user,
-    Map<String, dynamic> data,
-  ) {
-    if (user['role'] != 'admin') throw AppException('Réservé à l’administration.');
-    final target = data['uid'] as String?;
-    if (target == null || target == uid || _user(target) == null) {
-      throw AppException('Compte invalide.');
-    }
-    _user(target)!['blocked'] = data['blocked'] == true;
-    _emit();
-    return {'ok': true};
-  }
-
-  Map<String, dynamic> _delete(String uid) {
-    final user = _user(uid);
-    if (user != null) {
-      user
-        ..['name'] = 'Compte supprimé'
-        ..['email'] = null
-        ..['phone'] = null
-        ..['photoUrl'] = null
-        ..['blocked'] = true;
-    }
-    final tech = _tech(uid);
-    if (tech != null) {
-      tech
-        ..['name'] = 'Compte supprimé'
-        ..['bio'] = ''
-        ..['photoUrl'] = null
-        ..['available'] = false
-        ..['payoutPhone'] = null
-        ..['idDocumentPath'] = null;
-    }
-    _emit();
-    return {'ok': true};
-  }
-
-  Map<String, dynamic> _claimAdmin(String uid, Map<String, dynamic> user) {
-    throw AppException(
-      'Le rôle administrateur de ${user['email'] ?? uid} est accordé uniquement par le serveur.',
-    );
-  }
-
-  void _initEmpty() {
-    _root = {
-      'ready': true,
-      'users': {},
-      'technicians': {},
-      'missions': {},
-      'messages': {},
-      'accounts': {},
-      'phones': {},
-      'settings': {
-        'commissionRate': AppConfig.commissionRate,
-        'premiumCommissionRate': AppConfig.premiumCommissionRate,
-        'premiumPrice': AppConfig.premiumPrice,
-        'boostPrice': AppConfig.boostPrice,
-        'boostDays': AppConfig.boostDays,
-        'premiumDays': AppConfig.premiumDays,
-        'debtLimit': AppConfig.debtLimit,
-        'allowInAppDigitalSaspay': false,
-      },
-    };
-    _emit();
-  }
-
-  void _writeUser(
-    String uid, {
-    required String name,
-    required String role,
-    required String city,
-    String? email,
-    String? phone,
+  TechnicianProfile _copyTech(
+    TechnicianProfile t, {
+    String? name,
+    String? bio,
+    List<String>? services,
+    int? indicativePrice,
+    String? city,
     String? photoUrl,
-    String? createdAt,
-  }) {
-    _users()[uid] = {
-      'name': name,
-      'role': role,
-      'email': email,
-      'phone': phone,
-      'photoUrl': photoUrl,
-      'city': city,
-      'blocked': false,
-      'createdAt': createdAt ?? DateTime.now().toIso8601String(),
-      'lastSeen': DateTime.now().toIso8601String(),
-    };
-  }
-
-  void _writeTechnician(
-    String uid, {
-    required String name,
-    required List<String> services,
-    required String bio,
-    required String city,
-    required int indicativePrice,
-    required bool verified,
-    required bool available,
+    double? rating,
+    int? reviewCount,
+    bool? available,
+    bool? verified,
+    String? verificationStatus,
+    String? rejectionNote,
+    bool clearRejectionNote = false,
+    double? zoneRadiusKm,
     double? lat,
     double? lng,
-    double rating = 0,
-    int reviewCount = 0,
-    double zoneRadiusKm = 15,
+    DateTime? premiumUntil,
+    DateTime? featuredUntil,
+    int? totalEarnings,
+    int? commissionDue,
+    double? commissionRate,
+    String? payoutPhone,
+    String? payoutNetwork,
+    String? idDocumentPath,
+    String? idDocumentFrontPath,
+    String? idDocumentBackPath,
+    bool clearFront = false,
+    bool clearBack = false,
+    String? kycDocumentType,
+    String? kycFrontMime,
+    int? kycFrontSize,
+    DateTime? kycFrontUpdatedAt,
+    String? kycBackMime,
+    int? kycBackSize,
+    DateTime? kycBackUpdatedAt,
+    DateTime? kycSubmittedAt,
+    DateTime? kycLastModifiedAt,
+    DateTime? kycReviewedAt,
+    String? kycReviewedBy,
   }) {
-    _techs()[uid] = {
-      'name': name,
-      'services': services,
-      'bio': bio,
-      'city': city,
-      'rating': rating,
-      'reviewCount': reviewCount,
-      'indicativePrice': indicativePrice,
-      'available': available,
-      'verified': verified,
-      'verificationStatus': verified ? 'approved' : 'pending',
-      'zoneRadiusKm': zoneRadiusKm,
-      'lat': lat ?? AppConfig.defaultLat,
-      'lng': lng ?? AppConfig.defaultLng,
-      'totalEarnings': 0,
-      'commissionDue': 0,
-      'commissionRate': 0.10,
-      'createdAt': DateTime.now().toIso8601String(),
-    };
-  }
-
-  void _addSystem(String missionId, String text) {
-    final box = _messages();
-    final list = box[missionId] is List ? List<dynamic>.from(box[missionId] as List) : <dynamic>[];
-    list.add({
-      'id': _id('msg'),
-      'senderId': 'system',
-      'text': text,
-      'type': 'system',
-      'createdAt': DateTime.now().toIso8601String(),
-    });
-    box[missionId] = list;
-  }
-
-  Future<void> _setSession(String uid) async {
-    sessionUid = uid;
-    await _prefs?.setString(_sessionKey, uid);
-    if (!_sessionBus.isClosed) _sessionBus.add(uid);
-  }
-
-  void _emit() {
-    if (!_dataBus.isClosed) _dataBus.add(0);
-    unawaited(_save());
-  }
-
-  Future<void> _save() async {
-    try {
-      await _prefs?.setString(_dbKey, jsonEncode(_root));
-    } catch (_) {
-      // Écriture locale impossible : la session en mémoire reste utilisable.
-    }
-  }
-
-  Map<String, dynamic>? _account(String email) {
-    final raw = _accounts()[email.trim().toLowerCase()];
-    if (raw is! Map) return null;
-    return _asMap(raw);
-  }
-
-  void _putAccount(String email, String uid, String password) {
-    _accounts()[email.trim().toLowerCase()] = {
-      'uid': uid,
-      'password': password,
-    };
-  }
-
-  Map<String, dynamic> _users() => _bucket('users');
-  Map<String, dynamic> _techs() => _bucket('technicians');
-  Map<String, dynamic> _missions() => _bucket('missions');
-  Map<String, dynamic> _messages() => _bucket('messages');
-  Map<String, dynamic> _accounts() => _bucket('accounts');
-
-  Map<String, dynamic>? _user(String uid) {
-    final raw = _users()[uid];
-    if (raw is! Map) return null;
-    return _asMap(raw);
-  }
-
-  Map<String, dynamic>? _tech(String uid) {
-    final raw = _techs()[uid];
-    if (raw is! Map) return null;
-    return _asMap(raw);
-  }
-
-  Map<String, dynamic> _bucket(String name) {
-    final raw = _root[name];
-    if (raw is Map<String, dynamic>) return raw;
-    if (raw is Map) {
-      final converted = _asMap(raw);
-      _root[name] = converted;
-      return converted;
-    }
-    final created = <String, dynamic>{};
-    _root[name] = created;
-    return created;
-  }
-
-  bool _isPremium(Map<String, dynamic> tech) {
-    final until = DateTime.tryParse('${tech['premiumUntil']}');
-    return until != null && until.isAfter(DateTime.now());
-  }
-
-  AppUser _appUser(String id, Map<String, dynamic> data) {
-    return AppUser(
-      id: id,
-      name: (data['name'] as String?)?.trim().isNotEmpty == true
-          ? data['name'] as String
-          : 'Utilisateur',
-      role: data['role'] as String? ?? 'client',
-      email: data['email'] as String?,
-      phone: data['phone'] as String?,
-      photoUrl: data['photoUrl'] as String?,
-      city: data['city'] as String? ?? AppConfig.defaultCity,
-      blocked: data['blocked'] == true,
-      fcmToken: data['fcmToken'] as String?,
-      lat: (data['lat'] as num?)?.toDouble(),
-      lng: (data['lng'] as num?)?.toDouble(),
-      createdAt: DateTime.tryParse('${data['createdAt']}'),
-      lastSeen: DateTime.tryParse('${data['lastSeen']}'),
-    );
-  }
-
-  TechnicianProfile _technician(String id, Map<String, dynamic> data) {
     return TechnicianProfile(
-      id: id,
-      name: data['name'] as String? ?? 'Dépanneur',
-      services: ((data['services'] as List?) ?? const []).map((e) => e.toString()).toList(),
-      bio: data['bio'] as String? ?? '',
-      photoUrl: data['photoUrl'] as String?,
-      city: data['city'] as String? ?? AppConfig.defaultCity,
-      rating: (data['rating'] as num?)?.toDouble() ?? 0,
-      reviewCount: (data['reviewCount'] as num?)?.toInt() ?? 0,
-      indicativePrice: (data['indicativePrice'] as num?)?.toInt() ?? 5000,
-      available: data['available'] == true,
-      verified: data['verified'] == true,
-      verificationStatus: data['verificationStatus'] as String? ?? 'pending',
-      rejectionNote: data['rejectionNote'] as String?,
-      zoneRadiusKm: (data['zoneRadiusKm'] as num?)?.toDouble() ?? 15,
-      lat: (data['lat'] as num?)?.toDouble(),
-      lng: (data['lng'] as num?)?.toDouble(),
-      totalEarnings: (data['totalEarnings'] as num?)?.toInt() ?? 0,
-      commissionDue: (data['commissionDue'] as num?)?.toInt() ?? 0,
-      commissionRate: (data['commissionRate'] as num?)?.toDouble() ?? 0.10,
-      payoutPhone: data['payoutPhone'] as String?,
-      payoutNetwork: data['payoutNetwork'] as String?,
-      idDocumentPath: data['idDocumentPath'] as String?,
-      createdAt: DateTime.tryParse('${data['createdAt']}'),
+      id: t.id,
+      name: name ?? t.name,
+      services: services ?? t.services,
+      bio: bio ?? t.bio,
+      photoUrl: photoUrl ?? t.photoUrl,
+      city: city ?? t.city,
+      rating: rating ?? t.rating,
+      reviewCount: reviewCount ?? t.reviewCount,
+      indicativePrice: indicativePrice ?? t.indicativePrice,
+      available: available ?? t.available,
+      verified: verified ?? t.verified,
+      verificationStatus: verificationStatus ?? t.verificationStatus,
+      rejectionNote:
+          clearRejectionNote ? null : (rejectionNote ?? t.rejectionNote),
+      zoneRadiusKm: zoneRadiusKm ?? t.zoneRadiusKm,
+      lat: lat ?? t.lat,
+      lng: lng ?? t.lng,
+      premiumUntil: premiumUntil ?? t.premiumUntil,
+      featuredUntil: featuredUntil ?? t.featuredUntil,
+      totalEarnings: totalEarnings ?? t.totalEarnings,
+      commissionDue: commissionDue ?? t.commissionDue,
+      commissionRate: commissionRate ?? t.commissionRate,
+      payoutPhone: payoutPhone ?? t.payoutPhone,
+      payoutNetwork: payoutNetwork ?? t.payoutNetwork,
+      idDocumentPath: clearFront ? null : (idDocumentPath ?? t.idDocumentPath),
+      idDocumentFrontPath:
+          clearFront ? null : (idDocumentFrontPath ?? t.idDocumentFrontPath),
+      idDocumentBackPath:
+          clearBack ? null : (idDocumentBackPath ?? t.idDocumentBackPath),
+      kycDocumentType: kycDocumentType ?? t.kycDocumentType,
+      kycFrontMime: clearFront ? null : (kycFrontMime ?? t.kycFrontMime),
+      kycFrontSize: clearFront ? null : (kycFrontSize ?? t.kycFrontSize),
+      kycFrontUpdatedAt:
+          clearFront ? null : (kycFrontUpdatedAt ?? t.kycFrontUpdatedAt),
+      kycBackMime: clearBack ? null : (kycBackMime ?? t.kycBackMime),
+      kycBackSize: clearBack ? null : (kycBackSize ?? t.kycBackSize),
+      kycBackUpdatedAt:
+          clearBack ? null : (kycBackUpdatedAt ?? t.kycBackUpdatedAt),
+      kycSubmittedAt: kycSubmittedAt ?? t.kycSubmittedAt,
+      kycLastModifiedAt: kycLastModifiedAt ?? t.kycLastModifiedAt,
+      kycReviewedAt: kycReviewedAt ?? t.kycReviewedAt,
+      kycReviewedBy: kycReviewedBy ?? t.kycReviewedBy,
+      createdAt: t.createdAt,
     );
   }
 
-  Mission _mission(String id, Map<String, dynamic> data) {
+  Mission _copyMission(
+    Mission m, {
+    String? photoUrl,
+    String? technicianId,
+    String? technicianName,
+    String? technicianPhone,
+    int? agreedPrice,
+    String? status,
+    String? paymentStatus,
+    String? paymentMethod,
+    int? commissionAmount,
+    bool? commissionPaid,
+    int? rating,
+    String? review,
+    String? cancelReason,
+    String? payoutStatus,
+  }) {
     return Mission(
-      id: id,
-      clientId: data['clientId'] as String? ?? '',
-      clientName: data['clientName'] as String? ?? 'Client',
-      technicianId: data['technicianId'] as String?,
-      technicianName: data['technicianName'] as String?,
-      serviceType: data['serviceType'] as String? ?? 'autres',
-      description: data['description'] as String? ?? '',
-      address: data['address'] as String? ?? '',
-      city: data['city'] as String? ?? AppConfig.defaultCity,
-      lat: (data['lat'] as num?)?.toDouble() ?? 0,
-      lng: (data['lng'] as num?)?.toDouble() ?? 0,
-      photoUrl: data['photoUrl'] as String?,
-      indicativePrice: (data['indicativePrice'] as num?)?.toInt() ?? 0,
-      agreedPrice: (data['agreedPrice'] as num?)?.toInt(),
-      status: data['status'] as String? ?? 'pending',
-      paymentStatus: data['paymentStatus'] as String? ?? 'unpaid',
-      paymentMethod: data['paymentMethod'] as String? ?? 'none',
-      commissionAmount: (data['commissionAmount'] as num?)?.toInt() ?? 0,
-      commissionPaid: data['commissionPaid'] == true,
-      clientPhone: data['clientPhone'] as String?,
-      technicianPhone: data['technicianPhone'] as String?,
-      rating: (data['rating'] as num?)?.toInt(),
-      review: data['review'] as String?,
-      cancelReason: data['cancelReason'] as String?,
-      payoutStatus: data['payoutStatus'] as String? ?? 'none',
-      createdAt: DateTime.tryParse('${data['createdAt']}'),
-      updatedAt: DateTime.tryParse('${data['updatedAt']}'),
+      id: m.id,
+      clientId: m.clientId,
+      clientName: m.clientName,
+      technicianId: technicianId ?? m.technicianId,
+      technicianName: technicianName ?? m.technicianName,
+      serviceType: m.serviceType,
+      description: m.description,
+      address: m.address,
+      city: m.city,
+      lat: m.lat,
+      lng: m.lng,
+      photoUrl: photoUrl ?? m.photoUrl,
+      indicativePrice: m.indicativePrice,
+      agreedPrice: agreedPrice ?? m.agreedPrice,
+      status: status ?? m.status,
+      paymentStatus: paymentStatus ?? m.paymentStatus,
+      paymentMethod: paymentMethod ?? m.paymentMethod,
+      commissionAmount: commissionAmount ?? m.commissionAmount,
+      commissionPaid: commissionPaid ?? m.commissionPaid,
+      clientPhone: m.clientPhone,
+      technicianPhone: technicianPhone ?? m.technicianPhone,
+      rating: rating ?? m.rating,
+      review: review ?? m.review,
+      cancelReason: cancelReason ?? m.cancelReason,
+      payoutStatus: payoutStatus ?? m.payoutStatus,
+      createdAt: m.createdAt,
+      updatedAt: DateTime.now(),
     );
   }
-
-  String _id(String prefix) => '$prefix-${DateTime.now().microsecondsSinceEpoch}';
-}
-
-Map<String, dynamic> _asMap(dynamic value) {
-  if (value is Map<String, dynamic>) return value;
-  if (value is Map) {
-    return value.map((key, item) => MapEntry(key.toString(), _revive(item)));
-  }
-  return {};
-}
-
-dynamic _revive(dynamic value) {
-  if (value is Map) return _asMap(value);
-  if (value is List) return value.map(_revive).toList();
-  return value;
 }

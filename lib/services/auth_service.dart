@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/app_config.dart';
 import '../core/app_exception.dart';
 import '../core/backend_gate.dart';
 import '../core/formatters.dart';
@@ -62,6 +63,7 @@ class AuthService {
     required List<String> services,
     required int indicativePrice,
     required String bio,
+    String cguVersion = AppConfig.cguVersion,
   }) async {
     if (_local) {
       await LocalStore.instance.registerEmail(
@@ -74,6 +76,7 @@ class AuthService {
         services: services,
         indicativePrice: indicativePrice,
         bio: bio,
+        cguVersion: cguVersion,
       );
       return;
     }
@@ -89,6 +92,7 @@ class AuthService {
           'services': services.isEmpty ? ['autres'] : services,
           'bio': bio.trim(),
           'indicative_price': indicativePrice,
+          'cgu_version': cguVersion,
         },
       );
       final user = response.user;
@@ -110,6 +114,7 @@ class AuthService {
         services: services,
         indicativePrice: indicativePrice,
         bio: bio,
+        cguVersion: cguVersion,
       );
     } on AuthException catch (e) {
       throw AppException(_authMessage(e));
@@ -126,6 +131,7 @@ class AuthService {
     required List<String> services,
     required int indicativePrice,
     required String bio,
+    String cguVersion = AppConfig.cguVersion,
   }) async {
     if (_local) {
       await LocalStore.instance.completeProfile(
@@ -151,6 +157,7 @@ class AuthService {
       services: services,
       indicativePrice: indicativePrice,
       bio: bio,
+      cguVersion: cguVersion,
     );
   }
 
@@ -164,6 +171,7 @@ class AuthService {
     required List<String> services,
     required int indicativePrice,
     required String bio,
+    required String cguVersion,
   }) async {
     final safeRole = role == 'technician' ? 'technician' : 'client';
     await _db.from('profiles').upsert({
@@ -174,6 +182,8 @@ class AuthService {
       'phone': phone,
       'city': city,
       'blocked': false,
+      'cgu_version_accepted': cguVersion,
+      'cgu_accepted_at': DateTime.now().toUtc().toIso8601String(),
     });
     if (safeRole == 'technician') {
       await _db.from('technicians').upsert({
@@ -187,7 +197,7 @@ class AuthService {
         'indicative_price': indicativePrice,
         'available': false,
         'verified': false,
-        'verification_status': 'pending',
+        'verification_status': 'not_submitted',
         'zone_radius_km': 15,
       });
     }

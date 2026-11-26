@@ -13,6 +13,8 @@ class AppUser {
     this.fcmToken,
     this.lat,
     this.lng,
+    this.cguVersionAccepted,
+    this.cguAcceptedAt,
     this.createdAt,
     this.lastSeen,
   });
@@ -28,6 +30,8 @@ class AppUser {
   final String? fcmToken;
   final double? lat;
   final double? lng;
+  final String? cguVersionAccepted;
+  final DateTime? cguAcceptedAt;
   final DateTime? createdAt;
   final DateTime? lastSeen;
 
@@ -50,6 +54,9 @@ class AppUser {
       fcmToken: (data['push_token'] ?? data['fcmToken']) as String?,
       lat: doubleOf(data['lat']),
       lng: doubleOf(data['lng']),
+      cguVersionAccepted:
+          (data['cgu_version_accepted'] ?? data['cguVersionAccepted']) as String?,
+      cguAcceptedAt: dateOf(data['cgu_accepted_at'] ?? data['cguAcceptedAt']),
       createdAt: dateOf(data['created_at'] ?? data['createdAt']),
       lastSeen: dateOf(data['last_seen'] ?? data['lastSeen']),
     );

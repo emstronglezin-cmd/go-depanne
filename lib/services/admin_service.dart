@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/app_exception.dart';
 import '../core/backend_gate.dart';
 import '../models/app_user.dart';
+import '../models/financial_models.dart';
 import '../models/mission.dart';
 import '../models/monetization_settings.dart';
+import '../models/technician_profile.dart';
 import 'local_store.dart';
 
 class AdminService {
@@ -55,8 +60,111 @@ class AdminService {
     });
   }
 
-  Future<void> saveSettings(MonetizationSettings settings) {
-    if (_local) return LocalStore.instance.saveSettings(settings);
-    return _db.from('settings').update(settings.toMap()).eq('id', 'monetization');
+  Stream<List<TechnicianProfile>> watchAllTechnicians() {
+    if (_local) return LocalStore.instance.watch(LocalStore.instance.allTechnicians);
+    final techsStream = _db.from('technicians').stream(primaryKey: ['id']);
+    final privStream = _db.from('technician_private').stream(primaryKey: ['id']);
+    return Stream.multi((controller) {
+      List<Map<String, dynamic>>? techRows;
+      List<Map<String, dynamic>>? privRows;
+
+      void emit() {
+        if (techRows == null) return;
+        final privById = <String, Map<String, dynamic>>{
+          for (final row in privRows ?? const <Map<String, dynamic>>[])
+            if (row['id'] is String) row['id'] as String: Map<String, dynamic>.from(row),
+        };
+        final list = techRows!.map((row) {
+          final tech = TechnicianProfile.fromRow(Map<String, dynamic>.from(row));
+          return tech.mergePrivate(privById[tech.id]);
+        }).toList();
+        list.sort((a, b) => (b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+            .compareTo(a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0)));
+        controller.add(list);
+      }
+
+      final left = techsStream.listen(
+        (rows) {
+          techRows = rows;
+          emit();
+        },
+        onError: controller.addError,
+      );
+      final right = privStream.listen(
+        (rows) {
+          privRows = rows;
+          emit();
+        },
+        onError: (_) {
+          // Keep public technician list functional even if private stream delays
+          privRows ??= const [];
+          emit();
+        },
+      );
+      controller.onCancel = () {
+        left.cancel();
+        right.cancel();
+      };
+    });
+  }
+
+  Future<AdminKycDossier> loadKycDossier(String uid) async {
+    if (_local) return LocalStore.instance.adminKycDossier(uid);
+    final techRow = await _db.from('technicians').select().eq('id', uid).maybeSingle();
+    if (techRow == null) throw AppException('Dossier introuvable.');
+    final privRow = await _db.from('technician_private').select().eq('id', uid).maybeSingle();
+    final profRow = await _db.from('profiles').select().eq('id', uid).maybeSingle();
+    final revRows = await _db
+        .from('kyc_reviews')
+        .select()
+        .eq('technician_id', uid)
+        .order('created_at', ascending: false);
+
+    var tech = TechnicianProfile.fromRow(Map<String, dynamic>.from(techRow));
+    if (privRow != null) {
+      tech = tech.mergePrivate(Map<String, dynamic>.from(privRow));
+    }
+    final user = profRow == null ? null : AppUser.fromRow(Map<String, dynamic>.from(profRow));
+    final reviews = revRows
+        .map((r) => KycReviewEntry.fromRow(Map<String, dynamic>.from(r)))
+        .toList();
+    return AdminKycDossier(technician: tech, user: user, reviews: reviews);
+  }
+
+  Stream<List<MissionDispute>> watchDisputes() {
+    if (_local) return LocalStore.instance.watch(() => LocalStore.instance.disputes());
+    return _db.from('mission_disputes').stream(primaryKey: ['id']).map((rows) {
+      final items = rows
+          .map((r) => MissionDispute.fromRow(Map<String, dynamic>.from(r)))
+          .toList();
+      items.sort((a, b) => (b.createdAt ?? DateTime(2000))
+          .compareTo(a.createdAt ?? DateTime(2000)));
+      return items;
+    });
+  }
+
+  Stream<List<FinancialLedgerEntry>> watchRecentLedger() {
+    if (_local) return LocalStore.instance.watch(() => LocalStore.instance.ledger());
+    return _db.from('financial_ledger').stream(primaryKey: ['id']).map((rows) {
+      final items = rows
+          .map((r) => FinancialLedgerEntry.fromRow(Map<String, dynamic>.from(r)))
+          .toList();
+      items.sort((a, b) => (b.createdAt ?? DateTime(2000))
+          .compareTo(a.createdAt ?? DateTime(2000)));
+      if (items.length > 80) return items.sublist(0, 80);
+      return items;
+    });
+  }
+
+  Future<void> saveSettings(MonetizationSettings settings) async {
+    if (_local) {
+      await LocalStore.instance.saveSettings(settings);
+      return;
+    }
+    try {
+      await _db.from('settings').update(settings.toMap()).eq('id', 'monetization');
+    } on PostgrestException catch (e) {
+      throw AppException(e.message);
+    }
   }
 }

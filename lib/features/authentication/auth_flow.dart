@@ -198,6 +198,7 @@ class _RegisterPageState extends State<RegisterPage> {
   String _city = burkinaCities.first;
   final Set<String> _services = {'electricite'};
   int _price = 5000;
+  bool _acceptedCgu = false;
   bool _loading = false;
 
   @override
@@ -217,6 +218,10 @@ class _RegisterPageState extends State<RegisterPage> {
       showNotice(context, 'Numéro burkinabè invalide. Exemple : 70 12 34 56.', error: true);
       return;
     }
+    if (!_acceptedCgu) {
+      showNotice(context, 'Veuillez lire et accepter les conditions d’utilisation.', error: true);
+      return;
+    }
     setState(() => _loading = true);
     final auth = context.read<AuthService>();
     try {
@@ -230,6 +235,7 @@ class _RegisterPageState extends State<RegisterPage> {
         services: _services.toList(),
         indicativePrice: _price,
         bio: _bio.text,
+        cguVersion: AppConfig.cguVersion,
       );
       if (!mounted) return;
       Navigator.of(context).popUntil((route) => route.isFirst);
@@ -347,10 +353,37 @@ class _RegisterPageState extends State<RegisterPage> {
               ),
             ],
             const SizedBox(height: 8),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _acceptedCgu,
+              onChanged: (v) => setState(() => _acceptedCgu = v ?? false),
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text('J’accepte les '),
+                  GestureDetector(
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const LegalPage()),
+                    ),
+                    child: const Text(
+                      'CGU et la confidentialité',
+                      style: TextStyle(
+                        color: AppColors.emeraldDeep,
+                        fontWeight: FontWeight.w700,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
             PrimaryButton(label: 'Créer mon compte', loading: _loading, onPressed: _submit),
             const SizedBox(height: 8),
             const Text(
-              'Le rôle choisi est enregistré sur votre profil. Un technicien n’est pas vérifié tant qu’un administrateur n’a pas validé son dossier.',
+              'Le rôle choisi est enregistré sur votre profil. Un technicien doit soumettre sa pièce d’identité recto/verso et être validé par un administrateur avant de passer en ligne.',
               style: TextStyle(color: AppColors.muted, height: 1.35, fontSize: 13),
             ),
           ],
@@ -428,7 +461,8 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   String _role = 'client';
-  final String _city = AppConfig.defaultCity;
+  String _city = burkinaCities.first;
+  bool _acceptedCgu = false;
   bool _loading = false;
 
   @override
@@ -443,6 +477,10 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
       showNotice(context, 'Nom et téléphone burkinabè requis.', error: true);
       return;
     }
+    if (!_acceptedCgu) {
+      showNotice(context, 'Veuillez accepter les conditions d’utilisation.', error: true);
+      return;
+    }
     setState(() => _loading = true);
     final auth = context.read<AuthService>();
     try {
@@ -454,6 +492,7 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
         services: const ['autres'],
         indicativePrice: 5000,
         bio: '',
+        cguVersion: AppConfig.cguVersion,
       );
     } catch (e) {
       if (mounted) showNotice(context, '$e', error: true);
@@ -484,6 +523,15 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
               decoration: const InputDecoration(labelText: 'Téléphone', prefixText: '+226 '),
             ),
             const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _city,
+              decoration: const InputDecoration(labelText: 'Ville'),
+              items: [for (final city in burkinaCities) DropdownMenuItem(value: city, child: Text(city))],
+              onChanged: (value) {
+                if (value != null) setState(() => _city = value);
+              },
+            ),
+            const SizedBox(height: 12),
             SegmentedButton<String>(
               segments: const [
                 ButtonSegment(value: 'client', label: Text('Client')),
@@ -492,7 +540,33 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
               selected: {_role},
               onSelectionChanged: (value) => setState(() => _role = value.first),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _acceptedCgu,
+              onChanged: (v) => setState(() => _acceptedCgu = v ?? false),
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Wrap(
+                children: [
+                  const Text('J’accepte les '),
+                  GestureDetector(
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const LegalPage()),
+                    ),
+                    child: const Text(
+                      'CGU Go Dépanne',
+                      style: TextStyle(
+                        color: AppColors.emeraldDeep,
+                        fontWeight: FontWeight.w700,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
             PrimaryButton(label: 'Enregistrer', loading: _loading, onPressed: _save),
             TextButton(
               onPressed: () => context.read<AuthProvider>().signOut(),

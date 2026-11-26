@@ -34,23 +34,58 @@ class ProfilePage extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
             child: Column(
               children: [
-                _Action(icon: Icons.edit_outlined, label: 'Modifier le profil', onTap: () {
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => EditProfilePage(user: user)));
-                }),
-                _Action(icon: Icons.photo_camera_outlined, label: 'Photo de profil', onTap: () => _changePhoto(context, user)),
+                _Action(
+                  icon: Icons.edit_outlined,
+                  label: 'Modifier le profil',
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => EditProfilePage(user: user)),
+                  ),
+                ),
+                _Action(
+                  icon: Icons.photo_camera_outlined,
+                  label: 'Photo de profil',
+                  onTap: () => _changePhoto(context, user),
+                ),
                 if (user.isTechnician)
                   _Action(
                     icon: Icons.badge_outlined,
-                    label: 'Vérification du métier',
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DocumentsPage())),
+                    label: 'Vérification d’identité (KYC)',
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const DocumentsPage()),
+                    ),
+                  ),
+                if (!user.isAdmin)
+                  FutureBuilder<Map<String, dynamic>>(
+                    future: context.read<FunctionsClient>().call('canClaimAdmin'),
+                    builder: (context, snap) {
+                      if (snap.data?['eligible'] != true) return const SizedBox.shrink();
+                      return _Action(
+                        icon: Icons.admin_panel_settings_outlined,
+                        label: 'Activer mon accès administrateur',
+                        onTap: () => _claimAdmin(context),
+                      );
+                    },
                   ),
                 _Action(
                   icon: Icons.policy_outlined,
                   label: 'Confidentialité et conditions',
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LegalPage())),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const LegalPage()),
+                  ),
                 ),
-                _Action(icon: Icons.logout_rounded, label: 'Se déconnecter', onTap: () => _signOut(context)),
-                _Action(icon: Icons.delete_outline, label: 'Supprimer le compte', onTap: () => _delete(context)),
+                _Action(
+                  icon: Icons.logout_rounded,
+                  label: 'Se déconnecter',
+                  onTap: () => _signOut(context),
+                ),
+                _Action(
+                  icon: Icons.delete_outline,
+                  label: 'Supprimer le compte',
+                  onTap: () => _delete(context),
+                ),
               ],
             ),
           ),
@@ -65,6 +100,15 @@ class ProfilePage extends StatelessWidget {
       'admin' => 'Administration',
       _ => 'Client',
     };
+  }
+
+  Future<void> _claimAdmin(BuildContext context) async {
+    try {
+      await context.read<FunctionsClient>().call('claimAdmin');
+      if (context.mounted) showNotice(context, 'Rôle administrateur activé.');
+    } catch (e) {
+      if (context.mounted) showNotice(context, '$e', error: true);
+    }
   }
 
   Future<void> _signOut(BuildContext context) async {
@@ -166,7 +210,9 @@ class ProfilePage extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Supprimer le compte ?'),
-        content: const Text('Cette action ferme la session et demande la suppression au serveur.'),
+        content: const Text(
+          'Cette action supprime définitivement votre profil, vos pièces d’identité et vos accès.',
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
           TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Supprimer')),
@@ -222,9 +268,13 @@ class EditProfilePage extends StatefulWidget {
 
 class _EditProfilePageState extends State<EditProfilePage> {
   late final TextEditingController _name = TextEditingController(text: widget.user.name);
-  late final TextEditingController _phone = TextEditingController(text: _digits(widget.user.phone));
+  late final TextEditingController _phone =
+      TextEditingController(text: _digits(widget.user.phone));
   final _bio = TextEditingController();
-  late String _city = burkinaCities.contains(widget.user.city) ? widget.user.city : burkinaCities.first;
+  final _payoutPhone = TextEditingController();
+  String _payoutNetwork = 'ORANGE_BF';
+  late String _city =
+      burkinaCities.contains(widget.user.city) ? widget.user.city : burkinaCities.first;
   final Set<String> _services = {'electricite'};
   int _price = 5000;
   bool _ready = false;
@@ -256,6 +306,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
         ..addAll(tech.services.isEmpty ? ['autres'] : tech.services);
       _price = tech.indicativePrice;
       if (burkinaCities.contains(tech.city)) _city = tech.city;
+      _payoutPhone.text = _digits(tech.payoutPhone);
+      if ((tech.payoutNetwork ?? '').isNotEmpty) _payoutNetwork = tech.payoutNetwork!;
     }
     setState(() => _ready = true);
   }
@@ -265,12 +317,19 @@ class _EditProfilePageState extends State<EditProfilePage> {
     _name.dispose();
     _phone.dispose();
     _bio.dispose();
+    _payoutPhone.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     if (_name.text.trim().length < 2 || !isBfPhone(_phone.text)) {
       showNotice(context, 'Nom ou numéro invalide.', error: true);
+      return;
+    }
+    if (widget.user.isTechnician &&
+        _payoutPhone.text.trim().isNotEmpty &&
+        !isBfPhone(_payoutPhone.text)) {
+      showNotice(context, 'Numéro Mobile Money d’encaissement invalide.', error: true);
       return;
     }
     setState(() => _loading = true);
@@ -292,6 +351,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
           services: _services.toList(),
           indicativePrice: _price,
           city: _city,
+          payoutPhone: _payoutPhone.text.trim().isEmpty
+              ? null
+              : normalizeBfPhone(_payoutPhone.text),
+          payoutNetwork: _payoutNetwork,
         );
       }
       if (!mounted) return;
@@ -324,7 +387,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 DropdownButtonFormField<String>(
                   initialValue: _city,
                   decoration: const InputDecoration(labelText: 'Ville'),
-                  items: [for (final city in burkinaCities) DropdownMenuItem(value: city, child: Text(city))],
+                  items: [
+                    for (final city in burkinaCities) DropdownMenuItem(value: city, child: Text(city))
+                  ],
                   onChanged: (value) {
                     if (value != null) setState(() => _city = value);
                   },
@@ -352,7 +417,34 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  TextField(controller: _bio, maxLines: 3, decoration: const InputDecoration(labelText: 'Présentation')),
+                  TextField(
+                    controller: _bio,
+                    maxLines: 3,
+                    decoration: const InputDecoration(labelText: 'Présentation'),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: _payoutNetwork,
+                    decoration: const InputDecoration(labelText: 'Réseau d’encaissement'),
+                    items: const [
+                      DropdownMenuItem(value: 'ORANGE_BF', child: Text('Orange Money BF')),
+                      DropdownMenuItem(value: 'MOOV_BF', child: Text('Moov Money BF')),
+                      DropdownMenuItem(value: 'TELECEL_BF', child: Text('Telecel Money BF')),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) setState(() => _payoutNetwork = value);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _payoutPhone,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Numéro Mobile Money d’encaissement',
+                      prefixText: '+226 ',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   Text('Prix indicatif : $_price F CFA'),
                   Slider(
                     value: _price.toDouble(),

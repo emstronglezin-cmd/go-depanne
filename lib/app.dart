@@ -6,10 +6,13 @@ import 'features/admin/admin_space.dart';
 import 'features/authentication/auth_flow.dart';
 import 'features/client/client_space.dart';
 import 'features/missions/mission_flow.dart';
+import 'features/settings/legal_page.dart';
 import 'features/technician/technician_space.dart';
 import 'models/app_notice.dart';
+import 'models/monetization_settings.dart';
 import 'providers/auth_provider.dart';
 import 'services/notification_service.dart';
+import 'services/technician_service.dart';
 import 'shared/widgets/kit.dart';
 
 class GoDepanneApp extends StatefulWidget {
@@ -46,7 +49,9 @@ class _GoDepanneAppState extends State<GoDepanneApp> {
                 label: 'Ouvrir',
                 onPressed: () {
                   _navigatorKey.currentState?.push(
-                    MaterialPageRoute(builder: (_) => MissionDetailPage(missionId: notice.missionId!)),
+                    MaterialPageRoute(
+                      builder: (_) => MissionDetailPage(missionId: notice.missionId!),
+                    ),
                   );
                 },
               ),
@@ -89,9 +94,19 @@ class SessionGate extends StatelessWidget {
         );
       });
     }
-    if (user.isAdmin) return const AdminShell();
-    if (user.isTechnician) return const TechnicianShell();
-    return const ClientShell();
+    return StreamBuilder<MonetizationSettings>(
+      stream: context.read<TechnicianService>().watchSettings(),
+      initialData: const MonetizationSettings(),
+      builder: (context, snapshot) {
+        final settings = snapshot.data ?? const MonetizationSettings();
+        if (user.cguVersionAccepted != settings.cguVersion) {
+          return CguConsentGate(user: user, settings: settings);
+        }
+        if (user.isAdmin) return const AdminShell();
+        if (user.isTechnician) return const TechnicianShell();
+        return const ClientShell();
+      },
+    );
   }
 }
 
@@ -109,7 +124,10 @@ class _BlockedPage extends StatelessWidget {
             children: [
               const Icon(Icons.block_rounded, size: 48, color: AppColors.danger),
               const SizedBox(height: 16),
-              const Text('Compte suspendu', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+              const Text(
+                'Compte suspendu',
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+              ),
               const SizedBox(height: 8),
               const Text(
                 'Ce compte a été bloqué. Écrivez à support@godepanne.bf si vous pensez qu’il s’agit d’une erreur.',
