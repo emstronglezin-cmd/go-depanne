@@ -616,10 +616,10 @@ class VisibilityPage extends StatelessWidget {
                     padding: const EdgeInsets.all(20),
                     children: [
                       if (!s.allowInAppDigitalSaspay)
-                        SoftCard(
+                        const SoftCard(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
-                            children: const [
+                            children: [
                               StatusPill(label: 'Gestion via espace web pro', tone: 'live'),
                               SizedBox(height: 8),
                               Text(
