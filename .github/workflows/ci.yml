@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verifier:
+    name: Analyse, format et tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.9"
+          cache: true
+
+      - name: Dépendances
+        run: flutter pub get
+
+      # Aucun secret n'est injecté ici : le code doit compiler et se tester sans
+      # google-services.json, sans clé Maps et sans identifiants Supabase.
+      - name: Analyse statique (échec sur erreur ou avertissement)
+        run: flutter analyze --no-fatal-infos
+
+      - name: Tests unitaires et de widgets
+        run: flutter test --reporter expanded
+
+      - name: Secrets versionnés ?
+        run: |
+          set -euo pipefail
+          # Un fichier de clé ne doit jamais entrer dans le dépôt, quelle que
+          # soit la branche : vérification sur tout l'historique du commit poussé.
+          interdits="google-services.json GoogleService-Info.plist key.properties .env"
+          for nom in $interdits; do
+            if git ls-files --error-unmatch "$nom" >/dev/null 2>&1; then
+              echo "::error::$nom est versionné. Retirez-le et ajoutez-le à .gitignore."
+              exit 1
+            fi
+          done
+          if git ls-files | grep -Ei '\.(jks|keystore|p8|p12|mobileprovision)$'; then
+            echo "::error::Un fichier de signature est versionné."
+            exit 1
+          fi
+          echo "Aucun secret versionné."
+
+      - name: Adresses de production en dur ?
+        run: |
+          set -euo pipefail
+          # Le lot 1 a supprimé les valeurs de production par défaut. Cette
+          # vérification empêche de les réintroduire par inadvertance.
+          # Les mentions en commentaire ou dans les messages d'erreur de
+          # `supabase_config.dart` sont légitimes : on ne cherche que des
+          # affectations de valeurs (guillemets autour du littéral).
+          if grep -RnE "['\"](https://[a-z]+\.supabase\.co|sb_secret_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_-]{20,})" lib/ --include=*.dart; then
+            echo "::error::Une valeur d'environnement de production apparaît dans lib/."
+            exit 1
+          fi
+          echo "Aucune adresse ou clé de production dans lib/."

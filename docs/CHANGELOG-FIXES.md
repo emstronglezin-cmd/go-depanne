@@ -5,6 +5,63 @@ sur un téléphone réel, et les points de vigilance pour la mise en production.
 
 ---
 
+## Lot 7 — CI sur PR, release manuelle, tests d'intégration, surveillance (26/11/2026)
+
+### Ajouté
+
+**1. CI sur chaque *pull request* et sur `main`** (`.github/workflows/ci.yml`) : analyse
+`--no-fatal-infos` (échec sur erreur **et** sur avertissement), tests, et deux vérifications
+de sécurité qui manquaient totalement :
+- aucun fichier de secret versionné (`google-services.json`,
+  `GoogleService-Info.plist`, `key.properties`, `.env`, `*.jks`, `*.p8`, `*.p12`,
+  `*.mobileprovision`) ;
+- aucune adresse Supabase ni clé secrète en dur dans `lib/` (garde-fou du lot 1).
+Aucun secret n'est injecté en CI : si le code ne compile plus sans Firebase, la CI le dit.
+
+**2. Publication toujours manuelle.** `apk.yml` et `ios.yml` ne se déclenchent que
+manuellement : l'approbation humaine est le point de contrôle. `docs/OPERATIONS.md`
+explique comment exiger un second regard (protection de branche + *Environment* GitHub
+`production` avec approbateurs).
+
+**3. Tests d'intégration** (`test/integration/smoke_test.dart`, étiquette `integration`) :
+connexion et profil, expiration des URL signées du stockage privé, montants lus côté
+serveur, refus d'achat de pack numérique depuis l'application, refus d'auto-promotion du
+rôle. Ils refusent de s'exécuter contre la production et sont exclus de la CI ordinaire
+(`flutter test` les ignore : 41 tests verts, 5 ignorés).
+
+**4. Surveillance réelle** : nouvelle fonction `health-report` qui agrège six signaux
+(échecs push, file bloquée, événements SasPay en échec, paiements sans montant vérifié,
+KYC en attente, alertes non acquittées) et n'écrit une alerte que s'il y a une anomalie.
+Documentation complète : `docs/OPERATIONS.md` (seuils, commandes de correction,
+sauvegardes, journalisation).
+
+**5. Secret `PORTAL_ORIGIN` posé** sur le projet : l'espace web professionnel est la seule
+origine autorisée à vendre les packs numériques (lot 4).
+
+### À faire par vous (réglages hors dépôt)
+
+1. GitHub → Settings → Branches : protéger `main`, exiger le job `ci.yml` et interdire le
+   contournement.
+2. GitHub → Settings → Environments : créer `production` avec approbateurs, puis ajouter
+   `environment: production` aux workflows de publication.
+3. Supabase → Edge Functions → Secrets : poser `HEALTH_REPORT_SECRET` et
+   `ALERT_WEBHOOK_URL`, sans quoi `health-report` refuse de répondre et les alertes
+   restent en base.
+4. Planifier `health-report` (cron horaire) et `dispatch-push` (cron minute) : `pg_cron`
+   est absent du projet, voir `NOTIFICATIONS.md` et `docs/OPERATIONS.md`.
+
+### Points de vigilance
+
+- `flutter test` **ignore** les tests d'intégration par défaut : un `0` test exécuté n'est
+  pas une régression, mais ce n'est pas non plus une validation du backend.
+- `ci.yml` utilise `flutter analyze --no-fatal-infos` : les `info` de dépréciation
+  (`material.dart` → `material_ui`) restent tolérés, tout le reste est bloquant.
+- La fonction `health-report` est en `verify_jwt = false` **volontairement** (le cron ne
+  porte pas de jeton) : elle est protégée par `HEALTH_REPORT_SECRET`. Si ce secret est
+  supprimé, elle refuse de répondre — ne pas le retirer « pour tester ».
+
+---
+
 ## Lot 6 — Builds signés, variantes, clé Maps, procédure de release (26/11/2026)
 
 ### Corrigé
