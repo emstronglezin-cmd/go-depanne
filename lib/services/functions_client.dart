@@ -2,18 +2,33 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/app_exception.dart';
 import '../core/backend_gate.dart';
-import 'local_store.dart';
+import '../core/local_backend_scope.dart';
+import '../core/pending_actions.dart';
 
 class FunctionsClient {
-  SupabaseClient get _db => Supabase.instance.client;
+  SupabaseClient get _db {
+    if (!BackendGate.serverReady) {
+      throw AppException(BackendGate.userMessage);
+    }
+    return Supabase.instance.client;
+  }
 
   Future<Map<String, dynamic>> call(
     String name, [
     Map<String, dynamic>? data,
   ]) async {
     final payload = data ?? <String, dynamic>{};
+    if (LocalBackendScope.isInstalled) {
+      return LocalBackendScope.store!.call(name, payload);
+    }
     if (!BackendGate.ready) {
-      return LocalStore.instance.call(name, payload);
+      // Aucun repli local : une opération sensible échoue franchement, les
+      // autres peuvent partir dans la file d'attente de l'appelant.
+      throw AppException(
+        SensitiveOperations.isBlocked(name)
+            ? 'Cette opération nécessite le serveur. Réessayez une fois connecté.'
+            : BackendGate.userMessage,
+      );
     }
     try {
       switch (name) {

@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'app/theme/app_theme.dart';
+import 'core/backend_gate.dart';
+import 'core/local_backend_scope.dart';
 import 'features/admin/admin_space.dart';
 import 'features/authentication/auth_flow.dart';
 import 'features/client/client_space.dart';
 import 'features/missions/mission_flow.dart';
+import 'features/settings/backend_unavailable_page.dart';
 import 'features/settings/legal_page.dart';
 import 'features/technician/technician_space.dart';
 import 'models/app_notice.dart';
@@ -31,7 +34,7 @@ class _GoDepanneAppState extends State<GoDepanneApp> {
   void initState() {
     super.initState();
     final auth = context.read<AuthProvider>();
-    if (auth.backendReady) {
+    if (auth.backendReady && !LocalBackendScope.isInstalled) {
       _notifications = NotificationService();
       _notifications!.incoming().listen(_showNotice);
     }
@@ -67,8 +70,32 @@ class _GoDepanneAppState extends State<GoDepanneApp> {
       title: 'Go Dépanne',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: const SessionGate(),
+      home: const ServerGate(child: SessionGate()),
     );
+  }
+}
+
+/// Bloque l'application quand le serveur est nécessaire mais injoignable.
+///
+/// En production, aucun écran de données n'est affiché sans backend : c'est ce
+/// qui garantit qu'aucune opération réelle ne bascule en local.
+class ServerGate extends StatelessWidget {
+  const ServerGate({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final env = LocalBackendScope.env;
+    if (LocalBackendScope.isInstalled) return child;
+    if (env.isProduction && !BackendGate.ready) {
+      return BackendUnavailablePage(
+        onRetry: () async {
+          await retrySupabaseStartup();
+        },
+      );
+    }
+    return child;
   }
 }
 

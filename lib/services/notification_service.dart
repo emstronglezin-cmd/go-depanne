@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/backend_gate.dart';
+import '../core/local_backend_scope.dart';
 import '../models/app_notice.dart';
 
 class NotificationService {
@@ -17,7 +18,7 @@ class NotificationService {
     required String token,
     required String platform,
   }) async {
-    if (!BackendGate.ready || token.length < 20) return;
+    if (LocalBackendScope.isInstalled || !BackendGate.ready || token.length < 20) return;
     final uid = _db.auth.currentUser?.id;
     if (uid == null) return;
     if (platform != 'android' && platform != 'ios') return;
@@ -30,12 +31,12 @@ class NotificationService {
   }
 
   Future<void> removeDeviceToken(String token) async {
-    if (!BackendGate.ready || token.isEmpty) return;
+    if (LocalBackendScope.isInstalled || !BackendGate.ready || token.isEmpty) return;
     await _db.from('device_tokens').delete().eq('token', token);
   }
 
   Stream<AppNotice> incoming() {
-    if (!BackendGate.ready) return const Stream.empty();
+    if (LocalBackendScope.isInstalled || !BackendGate.ready) return const Stream.empty();
     final uid = _db.auth.currentUser?.id;
     if (uid == null) return const Stream.empty();
     final seen = <String>{};

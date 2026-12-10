@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/app_exception.dart';
 import '../core/backend_gate.dart';
+import '../core/local_backend_scope.dart';
 
 class KycUploadResult {
   const KycUploadResult({
@@ -40,15 +41,24 @@ class StorageService {
     }
   }
 
+  /// Vrai si les fichiers doivent réellement partir vers Supabase Storage.
+  bool get _remote => BackendGate.ready && !LocalBackendScope.isInstalled;
+
   Future<String> uploadAvatar(String uid, XFile file) async {
-    if (!BackendGate.ready) return file.path;
+    if (!_remote) {
+      if (LocalBackendScope.isInstalled) return file.path;
+      throw AppException('Serveur indisponible : la photo ne peut pas être envoyée.');
+    }
     final path = '$uid/avatar.jpg';
     await _put('avatars', path, file);
     return _db.storage.from('avatars').getPublicUrl(path);
   }
 
   Future<String> uploadIssuePhoto(String missionId, XFile file) async {
-    if (!BackendGate.ready) return file.path;
+    if (!_remote) {
+      if (LocalBackendScope.isInstalled) return file.path;
+      throw AppException('Serveur indisponible : la photo de panne ne peut pas être envoyée.');
+    }
     final path = '$missionId/issue.jpg';
     await _put('issues', path, file);
     return 'issues/$path';
@@ -73,11 +83,17 @@ class StorageService {
     if (detected == null) {
       throw AppException('Format non accepté. Utilisez JPG, PNG ou WebP.');
     }
-    if (!BackendGate.ready) {
-      return KycUploadResult(
-        path: file.path,
-        mime: detected.$1,
-        sizeBytes: bytes.length,
+    if (!_remote) {
+      if (LocalBackendScope.isInstalled) {
+        return KycUploadResult(
+          path: file.path,
+          mime: detected.$1,
+          sizeBytes: bytes.length,
+        );
+      }
+      // La vérification d'identité ne se simule jamais : elle exige le serveur.
+      throw AppException(
+        'La pièce d’identité doit être envoyée au serveur. Réessayez une fois connecté.',
       );
     }
     final ts = DateTime.now().millisecondsSinceEpoch;
@@ -99,7 +115,7 @@ class StorageService {
   }
 
   Future<void> deleteKycObject(String fullPath) async {
-    if (!BackendGate.ready || !fullPath.startsWith('kyc/')) return;
+    if (!_remote || !fullPath.startsWith('kyc/')) return;
     try {
       await _db.storage.from('kyc').remove([fullPath.substring(4)]);
     } catch (_) {
@@ -108,7 +124,7 @@ class StorageService {
   }
 
   Future<String> downloadUrl(String path) async {
-    if (!BackendGate.ready ||
+    if (!_remote ||
         path.startsWith('/') ||
         path.startsWith('file:') ||
         path.startsWith('http')) {

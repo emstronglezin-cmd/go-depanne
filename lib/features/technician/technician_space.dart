@@ -612,10 +612,14 @@ class VisibilityPage extends StatelessWidget {
                 stream: techService.watchEntitlements(uid),
                 builder: (context, entSnap) {
                   final entitlements = entSnap.data ?? const <TechnicianEntitlement>[];
+                  // App Store : aucun prix, aucun renvoi vers un achat web pour un
+                  // avantage numérique (règle 3.1.1). Les offres restent visibles
+                  // avec leur statut, sans montant ni bouton d'achat hors app.
+                  final hideDigitalOffers = AppConfig.isIos;
                   return ListView(
                     padding: const EdgeInsets.all(20),
                     children: [
-                      if (!s.allowInAppDigitalSaspay)
+                      if (!s.allowInAppDigitalSaspay && !hideDigitalOffers)
                         const SoftCard(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -651,7 +655,9 @@ class VisibilityPage extends StatelessWidget {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                '${formatFcfa(s.premiumPrice)} / ${s.premiumDays} jours · Commission réduite à ${formatRate(s.premiumCommissionRate)}',
+                                hideDigitalOffers
+                                    ? '${s.premiumDays} jours · Commission réduite à ${formatRate(s.premiumCommissionRate)}'
+                                    : '${formatFcfa(s.premiumPrice)} / ${s.premiumDays} jours · Commission réduite à ${formatRate(s.premiumCommissionRate)}',
                                 style: const TextStyle(color: AppColors.emeraldDeep, fontWeight: FontWeight.w700),
                               ),
                               if (tech?.isPremium == true)
@@ -665,7 +671,7 @@ class VisibilityPage extends StatelessWidget {
                                   padding: const EdgeInsets.only(bottom: 4),
                                   child: Text('• $line', style: const TextStyle(height: 1.35)),
                                 ),
-                              if (s.allowInAppDigitalSaspay) ...[
+                              if (s.allowInAppDigitalSaspay && !hideDigitalOffers) ...[
                                 const SizedBox(height: 10),
                                 PrimaryButton(
                                   label: 'Activer Premium',
@@ -697,7 +703,9 @@ class VisibilityPage extends StatelessWidget {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                '${formatFcfa(s.boostPrice)} / ${s.boostDays} jours',
+                                hideDigitalOffers
+                                    ? '${s.boostDays} jours'
+                                    : '${formatFcfa(s.boostPrice)} / ${s.boostDays} jours',
                                 style: const TextStyle(color: AppColors.emeraldDeep, fontWeight: FontWeight.w700),
                               ),
                               if (tech?.isFeatured == true)
@@ -711,7 +719,7 @@ class VisibilityPage extends StatelessWidget {
                                   padding: const EdgeInsets.only(bottom: 4),
                                   child: Text('• $line', style: const TextStyle(height: 1.35)),
                                 ),
-                              if (s.allowInAppDigitalSaspay) ...[
+                              if (s.allowInAppDigitalSaspay && !hideDigitalOffers) ...[
                                 const SizedBox(height: 10),
                                 PrimaryButton(
                                   label: 'Activer la mise en avant',

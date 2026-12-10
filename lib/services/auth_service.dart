@@ -3,23 +3,37 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/app_config.dart';
 import '../core/app_exception.dart';
 import '../core/backend_gate.dart';
+import '../core/local_backend_scope.dart';
 import '../core/formatters.dart';
 import '../core/supabase_config.dart';
 import '../models/app_user.dart';
 import 'local_store.dart';
 
 class AuthService {
-  bool get _local => !BackendGate.ready;
+  /// Backend local explicitement injecté au démarrage (jamais en production).
+  bool get _local => LocalBackendScope.isInstalled;
 
-  SupabaseClient get _db => Supabase.instance.client;
+  /// Client Supabase, uniquement si le serveur a démarré. Hors ligne, on lève
+  /// une [AppException] lisible plutôt que de laisser fuiter l'assertion du SDK.
+  SupabaseClient get _db {
+    if (!BackendGate.serverReady) {
+      throw AppException(BackendGate.userMessage);
+    }
+    return Supabase.instance.client;
+  }
 
   Stream<String?> watchSession() {
     if (_local) return LocalStore.instance.watchSession();
-    return _db.auth.onAuthStateChange.map((event) => event.session?.user.id);
+    if (!BackendGate.serverReady) return const Stream<String?>.empty();
+    return Supabase.instance.client.auth.onAuthStateChange
+        .map((event) => event.session?.user.id);
   }
 
-  String? get currentUid =>
-      _local ? LocalStore.instance.sessionUid : _db.auth.currentUser?.id;
+  String? get currentUid {
+    if (_local) return LocalStore.instance.sessionUid;
+    if (!BackendGate.serverReady) return null;
+    return Supabase.instance.client.auth.currentUser?.id;
+  }
 
   Future<AppUser?> loadProfile(String uid) async {
     if (_local) return LocalStore.instance.profile(uid);
@@ -211,7 +225,7 @@ class AuthService {
     try {
       await _db.auth.resetPasswordForEmail(
         email.trim().toLowerCase(),
-        redirectTo: SupabaseConfig.authRedirect,
+        redirectTo: SupabaseConfig.defaultAuthRedirect,
       );
     } on AuthException catch (e) {
       throw AppException(_authMessage(e));

@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/app_exception.dart';
 import '../core/backend_gate.dart';
+import '../core/local_backend_scope.dart';
 import '../models/app_user.dart';
 import '../models/financial_models.dart';
 import '../models/mission.dart';
@@ -12,9 +13,17 @@ import '../models/technician_profile.dart';
 import 'local_store.dart';
 
 class AdminService {
-  bool get _local => !BackendGate.ready;
+  /// Backend local explicitement injecté au démarrage (jamais en production).
+  bool get _local => LocalBackendScope.isInstalled;
 
-  SupabaseClient get _db => Supabase.instance.client;
+  /// Client Supabase, uniquement si le serveur a démarré. Hors ligne, on lève
+  /// une [AppException] lisible plutôt que de laisser fuiter l'assertion du SDK.
+  SupabaseClient get _db {
+    if (!BackendGate.serverReady) {
+      throw AppException(BackendGate.userMessage);
+    }
+    return Supabase.instance.client;
+  }
 
   Stream<List<AppUser>> watchUsers() {
     if (_local) return LocalStore.instance.watch(LocalStore.instance.users);

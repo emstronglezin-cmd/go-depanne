@@ -2,14 +2,23 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/app_exception.dart';
 import '../core/backend_gate.dart';
+import '../core/local_backend_scope.dart';
 import '../models/chat_message.dart';
 import '../models/mission.dart';
 import 'local_store.dart';
 
 class MissionService {
-  bool get _local => !BackendGate.ready;
+  /// Backend local explicitement injecté au démarrage (jamais en production).
+  bool get _local => LocalBackendScope.isInstalled;
 
-  SupabaseClient get _db => Supabase.instance.client;
+  /// Client Supabase, uniquement si le serveur a démarré. Hors ligne, on lève
+  /// une [AppException] lisible plutôt que de laisser fuiter l'assertion du SDK.
+  SupabaseClient get _db {
+    if (!BackendGate.serverReady) {
+      throw AppException(BackendGate.userMessage);
+    }
+    return Supabase.instance.client;
+  }
 
   Stream<List<Mission>> watchClient(String uid) {
     if (_local) {

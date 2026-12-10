@@ -1,0 +1,165 @@
+# Variables d'environnement et secrets — Go Dépanne
+
+Ce fichier est le seul endroit où se trouve la liste complète de ce que l'app, les
+fonctions Edge et la CI attendent. **Aucune valeur réelle ne doit être commitée** : les
+fichiers `.env`, `google-services.json`, `GoogleService-Info.plist`, `.p8`, `.p12` et
+keystores sont dans `.gitignore`.
+
+Deux familles distinctes :
+
+1. **Valeurs de build** (`--dart-define`) : publiques, embarquées dans l'APK/IPA, protégées
+   par les politiques RLS. Un build de production **échoue** si elles manquent.
+2. **Secrets serveur/CI** : jamais dans l'application, uniquement dans Supabase
+   (*Edge Functions → Secrets*) ou dans GitHub (*Settings → Secrets and variables → Actions*).
+
+---
+
+## 1. Build de l'application (`--dart-define`)
+
+| Variable | Obligatoire | Exemple | Rôle |
+|---|---|---|---|
+| `APP_ENV` | **oui** | `production` | `development`, `staging` ou `production`. Une valeur inconnue arrête le build. |
+| `SUPABASE_URL` | **oui** (sauf dev local) | `https://xxxxx.supabase.co` | Projet Supabase. |
+| `SUPABASE_PUBLISHABLE_KEY` | **oui** (sauf dev local) | `sb_publishable_...` | Clé publique. Une clé `sb_secret_...` est **refusée** par le build. |
+| `MAPS_API_KEY` | recommandé | `AIza...` | Carte Google Maps. Sans clé, l'app affiche la liste des dépanneurs. |
+| `USE_LOCAL_BACKEND` | non | `true` | Force le magasin local de démonstration. **Refusé en production.** |
+
+Commandes de référence :
+
+```bash
+# Développement (magasin local si SUPABASE_* absent)
+flutter run --dart-define=APP_ENV=development
+
+# Préproduction : vrai serveur, données de test
+flutter build apk --debug \
+  --dart-define=APP_ENV=staging \
+  --dart-define=SUPABASE_URL=https://<projet-staging>.supabase.co \
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+
+# Production
+flutter build appbundle --release \
+  --dart-define=APP_ENV=production \
+  --dart-define=SUPABASE_URL=https://ymrrjhxzuvjpgnjebnnm.supabase.co \
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_z-... \
+  --dart-define=MAPS_API_KEY=$MAPS_API_KEY
+```
+
+> Un build `APP_ENV=production` sans `SUPABASE_*` échoue au démarrage avec
+> `ConfigurationError`. C'est volontaire : aucune opération réelle ne doit pouvoir
+> fonctionner sur des données locales.
+
+## 2. Secrets des fonctions Edge (Supabase → Edge Functions → Secrets)
+
+| Secret | Utilisé par | Où le trouver |
+|---|---|---|
+| `SASPAY_API_KEY` | `create-saspay-payment`, `verify-saspay-payment` | tableau de bord SasPay |
+| `SASPAY_SECRET_KEY` | `create-saspay-payment` | SasPay |
+| `SASPAY_WEBHOOK_SECRET` | `saspay-webhook` | SasPay → configuration du webhook |
+| `SASPAY_BASE_URL` | les trois fonctions | `https://api.saspay.me/api/v1` (prod), sandbox en test |
+| `SASPAY_ENV` | les trois fonctions | `sandbox` ou `live` |
+| `PORTAL_ALLOWED_ORIGINS` | `create-portal-payment` | domaines du portail web, séparés par des virgules |
+| `FCM_SERVICE_ACCOUNT` | `dispatch-push` | Firebase → Paramètres du projet → Comptes de service → **Générer une clé privée** (JSON complet, sur une ligne) |
+| `PUSH_WEBHOOK_SECRET` | `dispatch-push` | valeur choisie, reportée dans le webhook de base |
+| `ALERT_WEBHOOK_URL` | fonctions de paiement | URL Slack/Discord/HTTP pour les alertes d'échec |
+
+`SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY` sont fournis automatiquement par Supabase aux
+fonctions Edge : ne pas les redéclarer.
+
+## 3. Base de données (Postgres)
+
+| Variable | Rôle |
+|---|---|
+| `app.settings.push_webhook_secret` | même valeur que `PUSH_WEBHOOK_SECRET`, posée par migration |
+| `app.settings.alert_webhook_url` | même valeur que `ALERT_WEBHOOK_URL` |
+| `app.settings.saspay_webhook_secret` | secret partagé utilisé pour vérifier la signature |
+
+Ces valeurs sont posées par `alter database postgres set app.settings.<clé> = '...'`, jamais
+dans une migration versionnée : voir §7.
+
+## 4. GitHub Actions
+
+| Secret | Workflow | Contenu |
+|---|---|---|
+| `SUPABASE_URL` | `ci.yml`, `release.yml` | URL du projet de test/production |
+| `SUPABASE_PUBLISHABLE_KEY` | `ci.yml`, `release.yml` | clé publishable |
+| `MAPS_API_KEY` | `release.yml`, `apk.yml` | clé Google Maps Android/iOS |
+| `ANDROID_KEYSTORE_BASE64` | `apk.yml`, `release.yml` | keystore `.jks` en base64 |
+| `ANDROID_KEYSTORE_PASSWORD` | idem | mot de passe du keystore |
+| `ANDROID_KEY_PASSWORD` | idem | mot de passe de la clé |
+| `GOOGLE_SERVICES_JSON_BASE64` | `release.yml` | `google-services.json` encodé (voir §5) |
+| `GOOGLE_SERVICE_INFO_PLIST_BASE64` | `release.yml` | `GoogleService-Info.plist` encodé |
+| `IOS_TEAM_ID` | `ios.yml` | Team ID Apple |
+| `IOS_DISTRIBUTION_CERT_P12_BASE64` | `ios.yml` | certificat Apple Distribution |
+| `IOS_DISTRIBUTION_CERT_PASSWORD` | `ios.yml` | mot de passe du `.p12` |
+| `IOS_PROVISIONING_PROFILE_BASE64` | `ios.yml` | profil App Store |
+| `IOS_KEYCHAIN_PASSWORD` | `ios.yml` | mot de passe du trousseau temporaire |
+| `APPSTORE_CONNECT_KEY_ID` / `_ISSUER_ID` / `_KEY_P8` | `ios.yml` | clé API App Store Connect |
+| `SUPABASE_TEST_EMAIL` / `SUPABASE_TEST_PASSWORD` | `ci.yml` | compte de test pour les tests d'intégration (facultatif) |
+
+## 5. Firebase (notifications)
+
+### Android
+
+1. Console Firebase → créer le projet `go-depanne` (ou réutiliser l'existant).
+2. Ajouter une application Android, package **`com.godepanne.app`**.
+3. Télécharger `google-services.json` → **ne pas le commiter**. Deux usages :
+   - en local : le poser dans `android/app/google-services.json` (déjà ignoré par Git) ;
+   - en CI : `base64 -w0 google-services.json > gs.b64`, puis coller dans le secret
+     `GOOGLE_SERVICES_JSON_BASE64`. Le workflow le décode au build.
+4. Cloud Messaging → l'API doit être activée (elle l'est par défaut).
+
+Sans ce fichier, le build Android reste possible : le plugin Google Services est appliqué
+conditionnellement et `Firebase.initializeApp` échoue proprement (l'app fonctionne, sans
+push). C'est ce qui permet à un contributeur de compiler sans les secrets.
+
+### iOS
+
+1. Console Firebase → ajouter une application iOS, bundle **`com.godepanne.app`**.
+2. Télécharger `GoogleService-Info.plist` → `ios/Runner/GoogleService-Info.plist` (ignoré
+   par Git ; en CI via `GOOGLE_SERVICE_INFO_PLIST_BASE64`).
+3. Clé APNs : compte Apple Developer → *Keys* → créer une clé **APNs** (`.p8`, Key ID
+   visible une seule fois) → la téléverser dans Firebase → *Paramètres du projet → Cloud
+   Messaging → Configuration de l'application iOS* avec le **Team ID**, le **Key ID** et le
+   `.p8`.
+4. Xcode : target Runner → *Signing & Capabilities* → **Push Notifications** et
+   **Background Modes → Remote notifications** (l'entitlement `aps-environment` est fourni
+   par `ios/Runner/Runner.entitlements`).
+5. Test sur un **appareil physique** (le simulateur ne reçoit pas de push).
+
+### Procédure de test manuel
+
+1. Se connecter sur l'appareil, accepter les notifications.
+2. Vérifier dans Supabase : `select platform, device_model from device_tokens;`
+3. Fermer complètement l'app, créer une mission depuis un autre compte.
+4. La notification doit arriver app fermée ; le tap ouvre la mission concernée.
+
+## 6. SasPay
+
+1. Compte marchand SasPay → clé `sk_test_...` (sandbox) puis `sk_live_...`.
+2. Webhook : URL `https://<projet>.supabase.co/functions/v1/saspay-webhook`, événements
+   `payment.success`, `payment.failed`, `payment.cancelled`, `payment.expired`.
+3. `SASPAY_WEBHOOK_SECRET` = secret du webhook SasPay, recopié dans les secrets Supabase.
+4. Vérifier après configuration : `select * from saspay_events order by created_at desc limit 5;`
+
+## 7. SMTP / e-mails
+
+Dans Supabase → *Authentication → SMTP Settings* : hôte, port 587, utilisateur, mot de
+passe, expéditeur `Go Dépanne <no-reply@godepanne.bf>`. Puis *Email Templates* : les modèles
+français sont fournis dans `docs/SETUP.md` §E-mails.
+
+Redirections autorisées (*Authentication → URL Configuration*) :
+
+- `godepanne://login-callback`
+- `com.godepanne.app://login-callback`
+- `https://go-depanne-espace.vercel.app/**` (portail web)
+
+## 8. Valeurs posées en base (jamais dans une migration)
+
+```sql
+-- à exécuter une fois par environnement, avec les vraies valeurs
+alter database postgres set app.settings.push_webhook_secret = '<secret>';
+alter database postgres set app.settings.saspay_webhook_secret = '<secret>';
+alter database postgres set app.settings.alert_webhook_url = '<url>';
+```
+
+`.env.example` à la racine liste les mêmes clés vides, pour mémoire.

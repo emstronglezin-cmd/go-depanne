@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 /// Configuration produit. Les montants réellement encaissés sont recalculés
 /// côté serveur Supabase : ces constantes ne servent que d'affichage de repli.
 class AppConfig {
@@ -11,6 +13,11 @@ class AppConfig {
   static const defaultLat = 12.3714277;
   static const defaultLng = -1.5196603;
   static const functionsRegion = 'europe-west1';
+
+  /// Vrai sur iOS/iPadOS : la distribution passe par l'App Store, dont les
+  /// règles interdisent de vendre un avantage numérique hors achat intégré.
+  static bool get isIos => Platform.isIOS;
+
   static const androidPackage = 'com.godepanne.app';
   static const iosBundleId = 'com.godepanne.app';
 
