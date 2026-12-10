@@ -123,11 +123,15 @@ jobs:
           flutter build apk --release --flavor production --split-per-abi \
             --build-number "$VERSION_CODE" \
             --target-platform android-arm,android-arm64 $DEFINES
-          cp build/app/outputs/flutter-apk/app-production-armeabi-v7a-release.apk dist/Go-Depanne-32bits.apk
-          cp build/app/outputs/flutter-apk/app-production-arm64-v8a-release.apk dist/Go-Depanne-64bits.apk
+          # Flutter nomme les APK découpés app-<abi>-<flavor>-release.apk
+          # (l'ABI précède la variante) : ne pas inverser les deux.
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-production-release.apk dist/Go-Depanne-32bits.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-production-release.apk dist/Go-Depanne-64bits.apk
           flutter build appbundle --release --flavor production \
             --build-number "$VERSION_CODE" $DEFINES
-          cp build/app/outputs/bundle/productionRelease/app-production-release.aab dist/Go-Depanne.aab
+          AAB=$(find build/app/outputs/bundle -name '*production-release.aab' | head -1)
+          test -n "$AAB" || { echo "App bundle introuvable."; exit 1; }
+          cp "$AAB" dist/Go-Depanne.aab
           ls -lh dist
 
       - name: APK de préproduction (vérification)
@@ -145,7 +149,9 @@ jobs:
             --dart-define=APP_ENV=staging \
             --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY}"
-          cp build/app/outputs/flutter-apk/app-staging-release.apk dist/Go-Depanne-staging.apk
+          STAGING_APK=$(find build/app/outputs/flutter-apk -name '*staging-release.apk' | head -1)
+          test -n "$STAGING_APK" || { echo "APK staging introuvable."; exit 1; }
+          cp "$STAGING_APK" dist/Go-Depanne-staging.apk
 
       - name: Déposer l'APK
         uses: actions/upload-artifact@v4
