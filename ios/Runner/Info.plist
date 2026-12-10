@@ -56,8 +56,6 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
@@ -72,14 +70,12 @@
 	<string>La caméra sert à photographier une panne ou une pièce d’identité.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>La galerie sert à joindre une photo de la panne ou du justificatif.</string>
-	<key>NSUserNotificationsUsageDescription</key>
-	<string>Les notifications signalent une demande, une acceptation ou un message.</string>
-	<key>ITSAppUsesNonExemptEncryption</key>
-	<false/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
 	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -88,7 +84,15 @@
 				<string>godepanne</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.godepanne.app</string>
+			</array>
+		</dict>
 	</array>
+	<!-- Clé Google Maps iOS : renseignée dans ios/Flutter/Maps.xcconfig, ou
+	     passée au build via une définition de compilation MAPS_API_KEY. -->
 	<key>GMSApiKey</key>
 	<string>$(MAPS_API_KEY)</string>
 </dict>

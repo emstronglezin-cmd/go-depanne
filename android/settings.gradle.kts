@@ -21,6 +21,9 @@ plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
     id("com.android.application") version "9.1.0" apply false
     id("org.jetbrains.kotlin.android") version "2.4.0" apply false
+    // Déclaré sans être appliqué : build.gradle.kts ne l'active que si le fichier
+    // google-services.json est présent.
+    id("com.google.gms.google-services") version "4.4.4" apply false
 }
 
 include(":app")

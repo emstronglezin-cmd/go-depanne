@@ -5,6 +5,12 @@ plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+    // Firebase : appliqué seulement si google-services.json est présent.
+    // Le fichier n'est jamais commité (secret CI), un contributeur sans secrets
+    // doit pouvoir compiler.
+    if (file("google-services.json").exists()) {
+        id("com.google.gms.google-services")
+    }
 }
 
 val keystoreProperties = Properties()
@@ -39,7 +45,9 @@ android {
 
     defaultConfig {
         applicationId = "com.godepanne.app"
-        minSdk = flutter.minSdkVersion
+        // Fixé explicitement : firebase_messaging exige au moins 21, geolocator et
+        // l'embedding Flutter actuel demandent 23. Ne pas revenir à flutter.minSdkVersion.
+        minSdk = 23
         // Play Console, depuis le 31 août 2026, refuse un target inférieur à 36
         // pour une nouvelle application téléphone. Ne pas redescendre à 34.
         targetSdk = flutter.targetSdkVersion
@@ -74,10 +82,26 @@ android {
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {
+                // Jamais de clé jetable en CI : apk.yml refuse de construire sans keystore.
                 signingConfigs.getByName("debug")
             }
+            // Symboles de pile pour lire les rapports de plantage Play Console.
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
+            isMinifyEnabled = false
+            isShrinkResources = false
+        }
+        debug {
+            // Pas de suffixe de package : google-services.json ne déclare qu'un seul
+            // identifiant, et un suffixe ferait échouer Firebase en debug.
+            versionNameSuffix = "-debug"
         }
     }
+
+    // Les variantes `production` / `staging` (--flavor) arrivent au lot 6, avec la
+    // mise à jour des workflows : les déclarer maintenant casserait
+    // `flutter build apk --release` (tâches renommées assemble<Flavor>Release).
 }
 
 kotlin {

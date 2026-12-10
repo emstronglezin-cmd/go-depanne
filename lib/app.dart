@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -30,15 +32,58 @@ class _GoDepanneAppState extends State<GoDepanneApp> {
   final _navigatorKey = GlobalKey<NavigatorState>();
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   NotificationService? _notifications;
+  StreamSubscription<AppNotice>? _noticeSub;
+  StreamSubscription<String>? _openedSub;
+  StreamSubscription<AppNotice>? _foregroundSub;
+  String? _startedFor;
 
   @override
   void initState() {
     super.initState();
     final auth = context.read<AuthProvider>();
     if (auth.backendReady && !LocalBackendScope.isInstalled) {
-      _notifications = NotificationService();
-      _notifications!.incoming().listen(_showNotice);
+      _notifications = context.read<NotificationService>();
+      _noticeSub = _notifications!.incoming().listen(_showNotice);
+      _foregroundSub = _notifications!.foregroundMessages.listen(_showNotice);
+      // Tap sur une notification : application fermée, en arrière-plan ou ouverte.
+      _openedSub = _notifications!.openedMissions.listen(_openMission);
+      auth.addListener(_syncPushForUser);
+      _syncPushForUser();
     }
+  }
+
+  /// Demande la permission push **après la connexion**, jamais au premier écran.
+  void _syncPushForUser() {
+    final auth = context.read<AuthProvider>();
+    final uid = auth.user?.id;
+    if (uid == null) {
+      if (_startedFor != null) {
+        _startedFor = null;
+        unawaited(_notifications?.stop() ?? Future<void>.value());
+      }
+      return;
+    }
+    if (_startedFor == uid) return;
+    _startedFor = uid;
+    unawaited(_notifications?.startForUser(uid) ?? Future<void>.value());
+  }
+
+  void _openMission(String missionId) {
+    _navigatorKey.currentState?.push(
+      MaterialPageRoute(
+        builder: (_) => MissionDetailPage(missionId: missionId),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _noticeSub?.cancel();
+    _openedSub?.cancel();
+    _foregroundSub?.cancel();
+    context.read<AuthProvider>().removeListener(_syncPushForUser);
+    _notifications?.dispose();
+    super.dispose();
   }
 
   void _showNotice(AppNotice notice) {

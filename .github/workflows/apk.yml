@@ -57,6 +57,19 @@ jobs:
       - name: Tests
         run: flutter test
 
+      - name: Firebase (facultatif, jamais commité)
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GOOGLE_SERVICES_JSON_BASE64}" ]; then
+            echo "::warning::GOOGLE_SERVICES_JSON_BASE64 absent : APK sans notifications push."
+            exit 0
+          fi
+          echo "${GOOGLE_SERVICES_JSON_BASE64}" | base64 -d > android/app/google-services.json
+          # Le fichier est ignoré par Git, il n'existe que dans ce runner.
+          test -s android/app/google-services.json
+
       - name: Signature et licences Android
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

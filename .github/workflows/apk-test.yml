@@ -76,13 +76,28 @@ jobs:
           EOF
           printf 'MAPS_API_KEY=%s\n' "${MAPS_API_KEY}" >> android/local.properties
 
+      - name: Vérifier la configuration Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          # Un APK APP_ENV=production sans Supabase afficherait l'écran d'indisponibilité.
+          [ -n "${SUPABASE_URL}" ] || { echo "SUPABASE_URL manquant."; exit 1; }
+          [ -n "${SUPABASE_PUBLISHABLE_KEY}" ] || { echo "SUPABASE_PUBLISHABLE_KEY manquant."; exit 1; }
+
       - name: Construire l'APK de test
         env:
           MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           set -euo pipefail
           flutter build apk --release \
             --target-platform android-arm,android-arm64 \
+            --dart-define=APP_ENV=production \
+            --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY}" \
             --dart-define=MAPS_API_KEY="${MAPS_API_KEY}"
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk dist/Go-Depanne-test.apk

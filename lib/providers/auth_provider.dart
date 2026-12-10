@@ -5,9 +5,12 @@ import 'package:flutter/foundation.dart';
 import '../core/backend_gate.dart';
 import '../models/app_user.dart';
 import '../services/auth_service.dart';
+import '../services/notification_service.dart';
 
 class AuthProvider extends ChangeNotifier {
-  AuthProvider({AuthService? auth}) : _auth = auth ?? AuthService() {
+  AuthProvider({AuthService? auth, NotificationService? notifications})
+      : _auth = auth ?? AuthService(),
+        _notifications = notifications {
     final existing = _auth.currentUid;
     if (existing != null) {
       unawaited(_onSession(existing));
@@ -18,6 +21,8 @@ class AuthProvider extends ChangeNotifier {
   }
 
   final AuthService _auth;
+  final NotificationService? _notifications;
+  String? _pushUser;
   StreamSubscription<String?>? _sessionSub;
   StreamSubscription<AppUser?>? _profileSub;
 
@@ -57,6 +62,11 @@ class AuthProvider extends ChangeNotifier {
     if (BackendGate.ready) {
       unawaited(_auth.touch(uid));
     }
+    if (_pushUser != uid) {
+      _pushUser = uid;
+      // Permission demandée après la connexion, jamais au premier écran.
+      unawaited(_notifications?.startForUser(uid) ?? Future<void>.value());
+    }
   }
 
   void consumeMissionDeepLink() {
@@ -79,6 +89,8 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    _pushUser = null;
+    await _notifications?.stop();
     await _profileSub?.cancel();
     _profileSub = null;
     user = null;

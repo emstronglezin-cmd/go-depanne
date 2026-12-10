@@ -5,6 +5,76 @@ sur un téléphone réel, et les points de vigilance pour la mise en production.
 
 ---
 
+## Lot 3 — Notifications push réelles (26/11/2026)
+
+### Corrigé
+
+**1. Le push existait sur le papier seulement.** `dispatch-push` ne visait que
+`platform = 'android'`, n'était appelé par aucun webhook versionné, et l'application ne
+savait ni demander la permission, ni enregistrer son jeton, ni ouvrir une mission au tap.
+Aucune notification ne pouvait arriver application fermée.
+
+**2. Application.** Nouveau `lib/services/notification_service.dart` : Firebase initialisé
+avant `runApp` (obligatoire pour un tap reçu application fermée), permission demandée
+**après la connexion** et non au premier écran, jeton enregistré dans `device_tokens` avec
+plateforme / modèle / version, rafraîchissement automatique, jeton supprimé à la
+déconnexion **et avant la suppression de compte** (sinon une notification continuerait
+d'arriver sur un compte détruit). Trois point d'entrée de tap traités : application fermée
+(`getInitialMessage`), arrière-plan (`onMessageOpenedApp`), premier plan (`onMessage`).
+L'identifiant de mission est validé comme UUID avant toute navigation.
+
+**3. Dégradation propre.** Sans `google-services.json` / `GoogleService-Info.plist`,
+Firebase échoue et le service se désactive : l'application démarre normalement, le push
+est inactif. Aucune clé de substitution, jamais.
+
+**4. Serveur.** `dispatch-push` réécrite : envoi Android **et** iOS (APNs), canal Android
+`missions` en priorité haute, jeton refusé par FCM invalidé (`invalid_at`) au lieu d'être
+supprimé, journal `push_attempts`, alerte `ops_alerts` au-delà de 50 % d'échecs,
+`ALERT_WEBHOOK_URL` facultatif.
+
+**5. File d'envoi (nouveau).** Migration `push_delivery` : `push_outbox` alimentée par
+trigger à chaque `insert` dans `notifications`, `claim_push_batch()` avec
+`FOR UPDATE SKIP LOCKED` (deux exécutions simultanées ne doublent pas un envoi),
+`close_push_batch()` avec 5 tentatives espacées de 5 minutes. Plus besoin de configurer un
+webhook à la main.
+
+**6. Plateformes.** Android : plugin Google Services appliqué **conditionnellement**,
+`minSdk` fixé à 23, variantes `production` / `staging` (`com.godepanne.app` et
+`com.godepanne.app.staging`), canal `missions`, symboles de plantage au release.
+iOS : `Runner.entitlements` (`aps-environment`), `UIBackgroundModes = remote-notification`
+rétabli (il avait été retiré tant que le push n'existait pas), jeton APNs transmis à
+Messaging dans `AppDelegate`. Suppression de la permission Android `READ_MEDIA_IMAGES`,
+inutile avec le sélecteur système.
+
+### Validé en production
+
+Migration `push_delivery` appliquée et vérifiée : 3 tables (`push_outbox`,
+`push_attempts`, `ops_alerts`), RLS active sur les trois, 4 fonctions, 2 triggers,
+`device_tokens` enrichie, 41 notifications historiques reprises en file puis **marquées
+comme déjà traitées** (aucune rafale de push rétroactifs). `dispatch-push` redéployée
+(version 3).
+
+### À valider sur téléphone réel
+
+1. Android : accepter les notifications, vérifier `device_tokens`, fermer l'app, provoquer
+   une mission, constater l'arrivée (≤ 1 min) et l'ouverture de la bonne mission au tap.
+2. iOS : mêmes étapes sur **appareil physique** (le simulateur ne reçoit pas de push).
+3. Réinstaller l'application : l'ancien jeton doit basculer en `invalid_at` après un envoi,
+   sans bloquer les suivants.
+4. Se déconnecter : `device_tokens` ne doit plus contenir le jeton de l'appareil.
+
+### Points de vigilance
+
+- Le cron doit être posé une fois (`NOTIFICATIONS.md`) : **sans cron, la file ne se vide
+  pas** et aucune notification ne part, même si tout le reste est correct.
+- `FCM_SERVICE_ACCOUNT_JSON` absent → `dispatch-push` répond 412 et ne prétend pas avoir
+  envoyé. C'est voulu.
+- Le README de Firebase ne doit jamais être copié dans Git : la CI décode
+  `GOOGLE_SERVICES_JSON_BASE64` / `GOOGLE_SERVICE_INFO_PLIST_BASE64`.
+- La variante Android et `APP_ENV` doivent correspondre (package différent en staging).
+
+---
+
 ## Lot 1 — Environnements et fin du fallback local (26/11/2026)
 
 ### Corrigé

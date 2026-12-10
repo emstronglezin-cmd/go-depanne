@@ -14,6 +14,7 @@ import 'services/admin_service.dart';
 import 'services/auth_service.dart';
 import 'services/functions_client.dart';
 import 'services/mission_service.dart';
+import 'services/notification_service.dart';
 import 'services/storage_service.dart';
 import 'services/technician_service.dart';
 
@@ -31,6 +32,8 @@ Future<void> main() async {
   LocalBackendScope.env = env;
 
   final bootstrap = await BackendBootstrap.run(env: env);
+  // Firebase doit être prêt avant runApp pour recevoir un tap « app fermée ».
+  await NotificationService.initializeFirebase();
   runApp(GoDepanneRoot(bootstrap: bootstrap));
 }
 
@@ -111,8 +114,13 @@ class GoDepanneRoot extends StatelessWidget {
         Provider(create: (_) => StorageService()),
         Provider(create: (_) => FunctionsClient()),
         Provider(create: (_) => AdminService()),
+        Provider(create: (_) => NotificationService()),
         ChangeNotifierProvider<PendingActionsQueue>.value(value: _pendingActions),
-        ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(
+          create: (context) => AuthProvider(
+            notifications: context.read<NotificationService>(),
+          ),
+        ),
         ChangeNotifierProvider(create: (_) => LocationProvider()),
       ],
       child: const GoDepanneApp(),

@@ -8,6 +8,7 @@ import '../../models/app_user.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/auth_service.dart';
 import '../../services/functions_client.dart';
+import '../../services/notification_service.dart';
 import '../../services/storage_service.dart';
 import '../../services/technician_service.dart';
 import '../../shared/widgets/kit.dart';
@@ -222,7 +223,11 @@ class ProfilePage extends StatelessWidget {
     if (ok != true || !context.mounted) return;
     final functions = context.read<FunctionsClient>();
     final auth = context.read<AuthProvider>();
+    final notifications = context.read<NotificationService>();
     try {
+      // Le jeton de l'appareil part avant la suppression : sinon une
+      // notification pourrait encore arriver sur un compte détruit.
+      await notifications.stop();
       await functions.call('deleteMyAccount');
       await auth.signOut();
     } catch (e) {

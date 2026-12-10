@@ -137,6 +137,19 @@ jobs:
           set -euo pipefail
           ./scripts/ios_configure_signing.sh --team "$TEAM_ID"
 
+      - name: Firebase iOS (facultatif, jamais commité)
+        if: steps.secrets.outputs.pret == 'true'
+        env:
+          GOOGLE_SERVICE_INFO_PLIST_BASE64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GOOGLE_SERVICE_INFO_PLIST_BASE64:-}" ]; then
+            echo "::warning::GOOGLE_SERVICE_INFO_PLIST_BASE64 absent : archive sans notifications push."
+            exit 0
+          fi
+          echo "${GOOGLE_SERVICE_INFO_PLIST_BASE64}" | base64 -d > ios/Runner/GoogleService-Info.plist
+          plutil -lint ios/Runner/GoogleService-Info.plist
+
       - name: Dépendances
         if: steps.secrets.outputs.pret == 'true'
         run: flutter pub get

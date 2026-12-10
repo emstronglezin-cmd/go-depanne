@@ -16,6 +16,11 @@ Deux familles distinctes :
 
 ## 1. Build de l'application (`--dart-define`)
 
+> Les variantes Android `production` / `staging` existent aussi côté Gradle
+> (`--flavor`), avec des identifiants distincts `com.godepanne.app` et
+> `com.godepanne.app.staging`. Le `--dart-define=APP_ENV` doit correspondre à la variante,
+> sinon l'application interroge le mauvais serveur pour son package.
+
 | Variable | Obligatoire | Exemple | Rôle |
 |---|---|---|---|
 | `APP_ENV` | **oui** | `production` | `development`, `staging` ou `production`. Une valeur inconnue arrête le build. |
@@ -126,12 +131,20 @@ push). C'est ce qui permet à un contributeur de compiler sans les secrets.
    par `ios/Runner/Runner.entitlements`).
 5. Test sur un **appareil physique** (le simulateur ne reçoit pas de push).
 
+### Envoi effectif (côté serveur)
+
+La migration `push_delivery` crée la file `push_outbox`, alimentée automatiquement par un
+trigger sur `notifications`. Il ne reste qu'à faire tourner le dépileur : voir
+`NOTIFICATIONS.md` § « Déclenchement de la file (cron) » (`pg_cron` + `pg_net`, ou
+ordonnanceur externe avec `x-push-secret`). `dispatch-push` envoie vers **Android et iOS**,
+invalide les jetons refusés par FCM et journalise dans `push_attempts` / `ops_alerts`.
+
 ### Procédure de test manuel
 
 1. Se connecter sur l'appareil, accepter les notifications.
 2. Vérifier dans Supabase : `select platform, device_model from device_tokens;`
 3. Fermer complètement l'app, créer une mission depuis un autre compte.
-4. La notification doit arriver app fermée ; le tap ouvre la mission concernée.
+4. La notification doit arriver app fermée (au plus une minute) ; le tap ouvre la mission.
 
 ## 6. SasPay
 

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#0F6E56</color>
+    <!-- Couleur d'accent des notifications (icône petite) -->
+    <color name="notification_accent">#0F6E56</color>
 </resources>
