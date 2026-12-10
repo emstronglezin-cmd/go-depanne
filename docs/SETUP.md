@@ -153,6 +153,40 @@ Redirections autorisées (*Authentication → URL Configuration*) :
 - `com.godepanne.app://login-callback`
 - `https://go-depanne-espace.vercel.app/**` (portail web)
 
+## 7 bis. Purge des fichiers (rétention)
+
+Deux mécanismes complémentaires :
+
+1. **File SQL** : `public.queue_orphan_files()` remplit `storage_cleanup_queue`
+   (photos d'une mission supprimée, photos dont la rétention de 180 jours est dépassée,
+   pièces KYC d'un profil supprimé).
+2. **Suppression réelle** : la fonction Edge `cleanup-orphan-files` dépile la file par lots
+   de 100 jusqu'à épuisement, vérifie chaque réponse et journalise dans
+   `storage_cleanup_log`.
+
+Planification recommandée (quotidienne, 03:00 UTC) : *Supabase → Edge Functions →
+Schedules* ou `pg_cron` + `pg_net` :
+
+```sql
+select cron.schedule(
+  'godepanne-cleanup-files',
+  '0 3 * * *',
+  $$
+    select net.http_post(
+      url := 'https://<projet>.supabase.co/functions/v1/cleanup-orphan-files',
+      headers := jsonb_build_object('Content-Type','application/json',
+                                    'x-cron-secret', current_setting('app.settings.cleanup_secret', true)),
+      body := '{}'::jsonb
+    );
+  $$
+);
+```
+
+Secret `CLEANUP_CRON_SECRET` à définir dans les secrets Edge **et** dans
+`app.settings.cleanup_secret`.
+
+Vérification manuelle : `select * from storage_cleanup_log order by run_at desc limit 5;`
+
 ## 8. Valeurs posées en base (jamais dans une migration)
 
 ```sql
@@ -160,6 +194,7 @@ Redirections autorisées (*Authentication → URL Configuration*) :
 alter database postgres set app.settings.push_webhook_secret = '<secret>';
 alter database postgres set app.settings.saspay_webhook_secret = '<secret>';
 alter database postgres set app.settings.alert_webhook_url = '<url>';
+alter database postgres set app.settings.cleanup_secret = '<secret>';
 ```
 
 `.env.example` à la racine liste les mêmes clés vides, pour mémoire.

@@ -9,6 +9,7 @@ import 'features/authentication/auth_flow.dart';
 import 'features/client/client_space.dart';
 import 'features/missions/mission_flow.dart';
 import 'features/settings/backend_unavailable_page.dart';
+import 'features/settings/location_lifecycle_guard.dart';
 import 'features/settings/legal_page.dart';
 import 'features/technician/technician_space.dart';
 import 'models/app_notice.dart';
@@ -70,7 +71,7 @@ class _GoDepanneAppState extends State<GoDepanneApp> {
       title: 'Go Dépanne',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: const ServerGate(child: SessionGate()),
+      home: const ServerGate(child: LocationLifecycleGuard(child: SessionGate())),
     );
   }
 }

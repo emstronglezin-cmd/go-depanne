@@ -29,6 +29,10 @@ class Mission {
     this.payoutStatus = 'none',
     this.createdAt,
     this.updatedAt,
+    this.publicLat,
+    this.publicLng,
+    this.addressVisible,
+    this.exactAddressVisible = true,
   });
 
   final String id;
@@ -42,6 +46,16 @@ class Mission {
   final String city;
   final double lat;
   final double lng;
+
+  /// Coordonnée arrondie (~500 m) publiée aux dépanneurs non affectés.
+  final double? publicLat;
+  final double? publicLng;
+
+  /// Adresse exacte, nulle tant que la mission n'est pas affectée (ou close).
+  final String? addressVisible;
+
+  /// Vrai quand l'utilisateur courant peut voir l'adresse et la position exactes.
+  final bool exactAddressVisible;
   final String? photoUrl;
   final int indicativePrice;
   final int? agreedPrice;
@@ -97,8 +111,78 @@ class Mission {
       payoutStatus: (data['payout_status'] ?? data['payoutStatus']) as String? ?? 'none',
       createdAt: dateOf(data['created_at'] ?? data['createdAt']),
       updatedAt: dateOf(data['updated_at'] ?? data['updatedAt']),
+      publicLat: doubleOf(data['public_lat'] ?? data['publicLat']),
+      publicLng: doubleOf(data['public_lng'] ?? data['publicLng']),
+      addressVisible: (data['address_visible'] ?? data['addressVisible']) as String?,
+      exactAddressVisible: _exactVisibility(data),
     );
   }
+
+  /// Adresse à afficher : exacte si autorisée, sinon le quartier/ville seul.
+  String get displayAddress {
+    if (exactAddressVisible) {
+      return address.isNotEmpty ? address : city;
+    }
+    if (addressVisible != null && addressVisible!.isNotEmpty) return addressVisible!;
+    return 'Position approximative · $city';
+  }
+
+  /// Position à afficher : exacte si autorisée, sinon arrondie à ~500 m.
+  double get displayLat => exactAddressVisible ? lat : (publicLat ?? lat);
+
+  double get displayLng => exactAddressVisible ? lng : (publicLng ?? lng);
+
+  /// Variante utilisée pour les diffusions : adresse et position masquées.
+  Mission withoutExactAddress() => Mission(
+        id: id,
+        clientId: clientId,
+        clientName: clientName,
+        technicianId: technicianId,
+        technicianName: technicianName,
+        serviceType: serviceType,
+        description: description,
+        address: '',
+        city: city,
+        lat: displayLat,
+        lng: displayLng,
+        photoUrl: photoUrl,
+        indicativePrice: indicativePrice,
+        agreedPrice: agreedPrice,
+        status: status,
+        paymentStatus: paymentStatus,
+        paymentMethod: paymentMethod,
+        commissionAmount: commissionAmount,
+        commissionPaid: commissionPaid,
+        clientPhone: null,
+        technicianPhone: technicianPhone,
+        rating: rating,
+        review: review,
+        cancelReason: cancelReason,
+        payoutStatus: payoutStatus,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+        publicLat: publicLat ?? displayLat,
+        publicLng: publicLng ?? displayLng,
+        addressVisible: null,
+        exactAddressVisible: false,
+      );
+
+  /// Téléphone du client : réservé au dépanneur affecté pendant la mission.
+  bool get canCallClient => exactAddressVisible && (clientPhone ?? '').isNotEmpty;
+}
+
+/// Décide si l'adresse exacte peut être affichée à partir d'une ligne reçue.
+///
+/// Le serveur renvoie `address_visible` (vue `my_missions_view`) ou une vue qui
+/// ne contient déjà plus l'adresse. Dans tous les cas, une mission sans
+/// dépanneur affecté ou close n'expose pas l'adresse exacte.
+bool _exactVisibility(Map<String, dynamic> data) {
+  final status = (data['status'] as String?) ?? 'pending';
+  final hasTech = (data['technician_id'] ?? data['technicianId']) != null;
+  final ongoing = status == 'accepted' || status == 'en_route' || status == 'in_progress';
+  final explicit = data['address_visible'];
+  if (explicit is String && explicit.isNotEmpty) return true;
+  return hasTech && ongoing;
 }
 
 String missionStatusLabel(String status) {

@@ -398,6 +398,24 @@ class _JobCard extends StatelessWidget {
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           Text(mission.description, maxLines: 2, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 4),
+          // Avant acceptation : quartier seul, jamais l'adresse ni l'appel direct.
+          Row(
+            children: [
+              const Icon(Icons.place_outlined, size: 14, color: AppColors.muted),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  mission.exactAddressVisible
+                      ? (mission.address.isNotEmpty ? mission.address : mission.city)
+                      : 'Secteur approximatif · ${mission.city}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 6),
           Text(
             formatWhen(mission.createdAt),

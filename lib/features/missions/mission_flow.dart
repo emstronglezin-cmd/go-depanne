@@ -256,7 +256,12 @@ class MissionDetailPage extends StatelessWidget {
                         style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.3),
                       ),
                       const SizedBox(height: 8),
-                      Text('${mission.address} · ${mission.city}', style: const TextStyle(color: AppColors.muted)),
+                      Text(
+                        mission.exactAddressVisible
+                            ? '${mission.address} · ${mission.city}'
+                            : mission.displayAddress,
+                        style: const TextStyle(color: AppColors.muted),
+                      ),
                       Text(formatWhen(mission.createdAt), style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                       const SizedBox(height: 14),
                       SoftCard(
@@ -283,8 +288,10 @@ class MissionDetailPage extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (isAssigned && (mission.clientPhone ?? '').isNotEmpty)
+                      if (isAssigned && mission.canCallClient)
                         _Call(label: 'Appeler ${mission.clientName}', phone: mission.clientPhone!),
+                      if (mission.exactAddressVisible && mission.isActive)
+                        _LocationShareCard(mission: mission),
                       if (isClient && (mission.technicianPhone ?? '').isNotEmpty)
                         _Call(
                           label: 'Appeler ${mission.technicianName ?? 'le technicien'}',
@@ -857,6 +864,61 @@ class _RatingPageState extends State<RatingPage> {
           const SizedBox(height: 16),
           PrimaryButton(label: 'Envoyer l’avis', loading: _loading, onPressed: _send),
         ],
+      ),
+    );
+  }
+}
+
+
+/// Consentement explicite au partage de position pendant une mission active.
+///
+/// Par défaut, le suivi s'arrête dès que l'application passe en arrière-plan
+/// (voir `BackgroundLocationPause`). Ce réglage ne concerne que la durée d'une
+/// mission en cours et se révoque à tout moment.
+class _LocationShareCard extends StatelessWidget {
+  const _LocationShareCard({required this.mission});
+
+  final Mission mission;
+
+  @override
+  Widget build(BuildContext context) {
+    final places = context.watch<LocationProvider>();
+    final uid = context.read<AuthProvider>().user?.id;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SoftCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Partage de position',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'La position n’est jamais transmise quand l’application est fermée, sauf si '
+              'vous l’autorisez pendant cette mission. Vous pouvez couper à tout moment.',
+              style: TextStyle(color: AppColors.muted, fontSize: 13, height: 1.4),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: places.backgroundConsented,
+              title: const Text('Partager pendant la mission', style: TextStyle(fontSize: 14)),
+              onChanged: uid == null
+                  ? null
+                  : (value) async {
+                      await places.saveConsent(uid, value);
+                      if (!context.mounted) return;
+                      showNotice(
+                        context,
+                        value
+                            ? 'Partage activé pour cette mission.'
+                            : 'Partage arrêté : la position n’est plus transmise hors application.',
+                      );
+                    },
+            ),
+          ],
+        ),
       ),
     );
   }

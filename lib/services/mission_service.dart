@@ -24,7 +24,11 @@ class MissionService {
     if (_local) {
       return LocalStore.instance.watch(() => LocalStore.instance.missions(clientId: uid));
     }
-    return _db.from('missions').stream(primaryKey: ['id']).eq('client_id', uid).map(_missions);
+    return _db
+        .from('my_missions_view')
+        .stream(primaryKey: ['id'])
+        .eq('client_id', uid)
+        .map((rows) => _missions(rows));
   }
 
   Stream<List<Mission>> watchTechnician(String uid) {
@@ -32,29 +36,42 @@ class MissionService {
       return LocalStore.instance.watch(() => LocalStore.instance.missions(technicianId: uid));
     }
     return _db
-        .from('missions')
+        .from('my_missions_view')
         .stream(primaryKey: ['id'])
         .eq('technician_id', uid)
-        .map(_missions);
+        .map((rows) => _missions(rows));
   }
 
+  /// Missions ouvertes vues par un dépanneur.
+  ///
+  /// Passe par `open_missions_view` : position arrondie à ~500 m, adresse
+  /// tronquée, ni téléphone ni coordonnées exactes (règle serveur, pas UI).
   Stream<List<Mission>> watchOpenBroadcasts() {
     if (_local) {
       return LocalStore.instance.watch(() => LocalStore.instance.missions(status: 'pending'));
     }
-    return _db.from('missions').stream(primaryKey: ['id']).eq('status', 'pending').map(_missions);
+    return _db
+        .from('open_missions_view')
+        .stream(primaryKey: ['id'])
+        .map((rows) => _missions(rows, exactAddress: false));
   }
 
   Stream<Mission?> watchOne(String id) {
     if (_local) return LocalStore.instance.watch(() => LocalStore.instance.oneMission(id));
-    return _db.from('missions').stream(primaryKey: ['id']).eq('id', id).map((rows) {
+    return _db.from('my_missions_view').stream(primaryKey: ['id']).eq('id', id).map((rows) {
       if (rows.isEmpty) return null;
       return Mission.fromRow(Map<String, dynamic>.from(rows.first));
     });
   }
 
-  List<Mission> _missions(List<Map<String, dynamic>> rows) {
-    final list = rows.map((row) => Mission.fromRow(Map<String, dynamic>.from(row))).toList();
+  List<Mission> _missions(List<Map<String, dynamic>> rows, {bool exactAddress = true}) {
+    final list = rows
+        .map((row) => Mission.fromRow(
+              Map<String, dynamic>.from(row),
+              id: row['id'] as String?,
+            ))
+        .map((mission) => exactAddress ? mission : mission.withoutExactAddress())
+        .toList();
     list.sort((a, b) => (b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0))
         .compareTo(a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0)));
     if (list.length > 50) return list.sublist(0, 50);

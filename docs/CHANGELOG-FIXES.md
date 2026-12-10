@@ -83,3 +83,91 @@ APNs / SasPay / SMTP / Maps) et `.env.example` créés.
 
 Lots 2 à 7 : confidentialité du stockage et géolocalisation, push réels, paiements
 idempotents, authentification/admin/suppression de compte, builds, CI et tests d'intégration.
+
+---
+
+## Lot 2 — Confidentialité du stockage et de la géolocalisation (26/11/2026)
+
+### Corrigé
+
+**1. Photos de panne privées.** Le bucket `issues` est désormais `public = false` (la
+migration d'audit précédente le faisait déjà mais les politiques laissaient lire la table
+`missions` en entier, donc les chemins photo). La lecture de `storage.objects` est limitée
+au **client propriétaire**, au **dépanneur affecté** et aux **admins**. L'app ne fabrique
+plus d'URL publique : `StorageService.downloadUrl()` crée une **URL signée de 10 minutes
+maximum** (paramètre plafonné, impossible à rallonger depuis le client).
+
+**2. Nettoyage des métadonnées avant envoi.** `ExifStripper` retire les segments APP1/APP2/
+APP13/COM d'un JPEG, les chunks `tEXt`/`iTXt`/`zTXt`/`eXIf` d'un PNG et les chunks
+`EXIF`/`XMP` d'un WebP : aucune coordonnée GPS ni identifiant d'appareil ne part chez le
+serveur. Vérifié par test sur des fichiers binaires construits à la main (segment APP1 bien
+supprimé, pixels et marqueur EOI conservés).
+
+**3. Contrôles de fichier.** Taille maximale **5 Mo**, MIME **réel** déduit de la signature
+binaire (un HTML ou SVG renommé `.jpg` est refusé), refus explicite de SVG, HTML, JS, ZIP,
+PDF et exécutables, quota de **3 photos par mission**. Le serveur applique les mêmes règles :
+bucket limité à 5 Mo et à trois MIME, trigger `guard_issue_object` (quota + MIME) sur
+`storage.objects` — l'UI n'est plus la seule barrière.
+
+**4. KYC vérifié.** Politiques du bucket `kyc` revues et couvertes par un test SQL : le
+dépanneur A ne lit aucune pièce du dépanneur B (comptage renvoyant 0), lit bien la sienne.
+
+**5. Position approximative avant acceptation.** Nouvelles colonnes `public_lat`,
+`public_lng` (arrondi ~500 m par `approx_coordinate`), remplies par trigger. La vue
+`open_missions_view` (diffusion) n'expose que la position arrondie, la ville et la
+description : ni adresse, ni téléphone, ni coordonnées exactes. La politique
+`missions_select` n'autorise plus un dépanneur non affecté à lire la table : il passe par la
+vue.
+
+**6. Adresse exacte réservée, révoquée à la clôture.** `can_see_exact_address()` renvoie vrai
+pour le client, l'admin, et le dépanneur **affecté pendant** `accepted`/`en_route`/
+`in_progress` uniquement. Testé : vrai pendant la mission, faux après `completed`, et
+`address_revoked_at` horodaté à l'annulation.
+
+**7. Suivi de position arrêté en arrière-plan.** `LocationTrackingPolicy` +
+`LocationLifecycleGuard` : suspension immédiate au passage en arrière-plan, sauf **mission
+active ET consentement explicite** (`LocationProvider.saveConsent`, persisté et révocable
+depuis l'écran de mission). `LocationProvider.refresh()` ne fait plus rien quand le suivi est
+suspendu.
+
+**8. Rétention et fichiers orphelins.** Colonne `retention_until` (180 jours, posée par
+trigger), file `storage_cleanup_queue` alimentée par `queue_orphan_files()`, et nouvelle
+fonction Edge `cleanup-orphan-files` qui dépile par lots de 100 jusqu'à épuisement avec
+journalisation dans `storage_cleanup_log`.
+
+### Migration appliquée
+
+`privacy_storage_geo` exécutée sur le projet `ymrrjhxzuvjpgnjebnnm` et vérifiée :
+`issues_public = false`, `kyc_public = false`, 3 triggers créés, 2 vues créées, 0 mission
+existante à reprendre (base sans mission au moment de l'application).
+
+### Tests
+
+- `test/storage_privacy_test.dart` (13 cas) : suppression EXIF/JPEG/PNG, refus SVG/HTML/
+  exécutables, limites 5 Mo / 3 photos / 600 s, visibilité adresse selon le statut,
+  `withoutExactAddress`, politique de suivi en arrière-plan.
+- `supabase/tests/02_privacy_storage_geo_test.sql` (14 assertions pgTAP) : buckets privés,
+  isolation KYC et photos entre utilisateurs, absence de coordonnées exactes pour un
+  dépanneur non affecté, révocation après clôture, quota et MIME côté serveur.
+
+### À valider sur téléphone
+
+- [ ] Photo de panne : elle s'affiche pour le client et le dépanneur affecté, et l'URL
+      expire au bout de 10 minutes (réouverture de l'écran → nouvelle URL).
+- [ ] Coller l'URL d'une photo dans un navigateur **sans session** → accès refusé.
+- [ ] Un dépanneur non affecté ne voit que « Secteur approximatif · Ville » sur la carte de
+      diffusion, jamais l'adresse ni le bouton d'appel.
+- [ ] Après acceptation, l'adresse et l'appel apparaissent ; après clôture, ils
+      disparaissent.
+- [ ] Mettre l'app en arrière-plan sans consentement : la pastille de localisation du
+      téléphone disparaît.
+
+### Points de vigilance
+
+- `missions.photo_url` contient désormais un **chemin** (`issues/<mission>/issue_1.jpg`) et
+  non plus une URL publique : c'est voulu. Les anciennes lignes contenant une URL `https://`
+  restent lisibles telles quelles (`downloadUrl` les laisse passer) : à nettoyer en une
+  passe quand vous voudrez.
+- `open_missions_view` est en `security_invoker = false` : elle lit les colonnes privées avec
+  les droits de son propriétaire et n'expose que les colonnes listées. Toute nouvelle
+  colonne doit être ajoutée explicitement.
