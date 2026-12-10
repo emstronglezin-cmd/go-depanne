@@ -107,21 +107,45 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           set -euo pipefail
+          # versionCode : 1 000 000 + numéro de run, toujours croissant.
+          VERSION_CODE=$((1000000 + GITHUB_RUN_NUMBER))
+          echo "versionCode=$VERSION_CODE"
           DEFINES="--dart-define=APP_ENV=production \
             --dart-define=SUPABASE_URL=${SUPABASE_URL} \
             --dart-define=SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY} \
             --dart-define=MAPS_API_KEY=${MAPS_API_KEY}"
-          flutter build apk --release \
+          # versionCode dérivé du run : Play Console refuse deux fois le même.
+          flutter build apk --release --flavor production \
+            --build-number "$VERSION_CODE" \
             --target-platform android-arm,android-arm64 $DEFINES
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk dist/Go-Depanne.apk
-          flutter build apk --release --split-per-abi \
+          cp build/app/outputs/flutter-apk/app-production-release.apk dist/Go-Depanne.apk
+          flutter build apk --release --flavor production --split-per-abi \
+            --build-number "$VERSION_CODE" \
             --target-platform android-arm,android-arm64 $DEFINES
-          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk dist/Go-Depanne-32bits.apk
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/Go-Depanne-64bits.apk
-          flutter build appbundle --release $DEFINES
-          cp build/app/outputs/bundle/release/app-release.aab dist/Go-Depanne.aab
+          cp build/app/outputs/flutter-apk/app-production-armeabi-v7a-release.apk dist/Go-Depanne-32bits.apk
+          cp build/app/outputs/flutter-apk/app-production-arm64-v8a-release.apk dist/Go-Depanne-64bits.apk
+          flutter build appbundle --release --flavor production \
+            --build-number "$VERSION_CODE" $DEFINES
+          cp build/app/outputs/bundle/productionRelease/app-production-release.aab dist/Go-Depanne.aab
           ls -lh dist
+
+      - name: APK de préproduction (vérification)
+        env:
+          SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_URL}" ] || [ -z "${SUPABASE_PUBLISHABLE_KEY}" ]; then
+            echo "::warning::Secrets de préproduction absents : APK staging non construit."
+            exit 0
+          fi
+          flutter build apk --release --flavor staging \
+            --target-platform android-arm,android-arm64 \
+            --dart-define=APP_ENV=staging \
+            --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY}"
+          cp build/app/outputs/flutter-apk/app-staging-release.apk dist/Go-Depanne-staging.apk
 
       - name: Déposer l'APK
         uses: actions/upload-artifact@v4

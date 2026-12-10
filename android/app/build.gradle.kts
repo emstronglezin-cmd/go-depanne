@@ -99,9 +99,23 @@ android {
         }
     }
 
-    // Les variantes `production` / `staging` (--flavor) arrivent au lot 6, avec la
-    // mise à jour des workflows : les déclarer maintenant casserait
-    // `flutter build apk --release` (tâches renommées assemble<Flavor>Release).
+    // Deux variantes (--flavor). `staging` a un identifiant distinct pour pouvoir
+    // installer les deux applications côte à côte et ne jamais publier un build
+    // de test par erreur. Le nom affiché vient de resValue.
+    flavorDimensions += "env"
+    productFlavors {
+        create("production") {
+            dimension = "env"
+            applicationIdSuffix = ""
+            resValue("string", "app_name", "Go Dépanne")
+        }
+        create("staging") {
+            dimension = "env"
+            applicationIdSuffix = ".staging"
+            versionNameSuffix = "-staging"
+            resValue("string", "app_name", "Go Dépanne test")
+        }
+    }
 }
 
 kotlin {

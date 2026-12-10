@@ -253,6 +253,28 @@ Secret `CLEANUP_CRON_SECRET` à définir dans les secrets Edge **et** dans
 
 Vérification manuelle : `select * from storage_cleanup_log order by run_at desc limit 5;`
 
+## 7 sexies. Clé Google Maps restreinte
+
+La clé Maps est visible dans l'APK : elle doit être **restreinte**, sinon elle est
+utilisable par n'importe qui et la facture suit.
+
+1. Google Cloud → APIs & Services → Credentials → la clé utilisée par l'application →
+   *Application restrictions* → **Android apps** :
+   - `com.godepanne.app` avec l'empreinte SHA-1 de la **clé de signature de release**
+     (`keytool -list -v -keystore upload-keystore.jks -alias upload`) ;
+   - `com.godepanne.app.staging` avec la même empreinte (variante de préproduction).
+2. Toujours dans la même clé : *API restrictions* → uniquement **Maps SDK for Android**.
+3. Pour iOS : créer une clé **séparée**, restreinte à *Maps SDK for iOS* et limitée au
+   bundle `com.godepanne.app` (pas de restriction par empreinte possible sur iOS, la
+   restriction par bundle est appliquée par Google).
+4. Renseigner la clé Android dans le secret GitHub `MAPS_API_KEY` (le workflow l'écrit
+   dans `android/local.properties`), et la clé iOS dans `ios/Flutter/Maps.xcconfig`.
+5. Vérifier : une requête Maps depuis un autre package avec la même clé doit être refusée
+   (`REQUEST_DENIED`).
+
+Une clé non restreinte ne doit jamais être publiée. En cas de fuite : régénérer la clé,
+mettre à jour le secret, reconstruire.
+
 ## 8. Valeurs posées en base (jamais dans une migration)
 
 ```sql

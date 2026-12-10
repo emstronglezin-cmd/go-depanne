@@ -93,14 +93,14 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           set -euo pipefail
-          flutter build apk --release \
+          flutter build apk --release --flavor production \
             --target-platform android-arm,android-arm64 \
             --dart-define=APP_ENV=production \
             --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY}" \
             --dart-define=MAPS_API_KEY="${MAPS_API_KEY}"
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk dist/Go-Depanne-test.apk
+          cp build/app/outputs/flutter-apk/app-production-release.apk dist/Go-Depanne-test.apk
           ls -lh dist
 
       - name: Déposer l'APK

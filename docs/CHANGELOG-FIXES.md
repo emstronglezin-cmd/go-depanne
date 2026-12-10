@@ -5,6 +5,57 @@ sur un téléphone réel, et les points de vigilance pour la mise en production.
 
 ---
 
+## Lot 6 — Builds signés, variantes, clé Maps, procédure de release (26/11/2026)
+
+### Corrigé
+
+**1. Variante de préproduction Android.** Ajout des *flavors* `production` et `staging`
+dans `android/app/build.gradle.kts` : identifiants distincts (`com.godepanne.app` et
+`com.godepanne.app.staging`), nom affiché distinct, `versionNameSuffix`. Le package de
+débogage n'a plus de suffixe : `google-services.json` ne déclare qu'un identifiant, un
+suffixe faisait échouer Firebase en debug.
+
+**2. `versionCode` toujours croissant.** La CI force `1 000 000 + numéro de run` au lieu de
+réutiliser le code figé du `pubspec.yaml` : Play Console refuse deux builds au même code.
+
+**3. APK de test corrigé.** `apk-test.yml` construisait un APK `flutter build apk --release`
+**sans `--dart-define=APP_ENV` ni Supabase** : l'application retombait sur l'écran
+d'indisponibilité. Il construit désormais un vrai build `production` (variante dédiée),
+avec garde-fou sur les secrets.
+
+**4. Symboles de plantage.** `debugSymbolLevel = SYMBOL_TABLE` sur le build release : les
+rapports Play Console deviennent lisibles (sans eux, des adresses brutes).
+
+**5. Firebase en CI.** Les fichiers `google-services.json` / `GoogleService-Info.plist`
+sont décodés depuis les secrets au moment du build et **jamais commités** ; leur absence
+n'empêche pas de compiler, elle est signalée par un avertissement.
+
+**6. Clé Maps restreinte documentée.** Procédure complète (restriction par package +
+empreinte SHA-1, restriction d'API, clé iOS séparée) dans `docs/SETUP.md` §7 sexies.
+
+**7. Procédure de publication.** Nouveau `docs/RELEASE.md` : secrets requis, étapes
+Android et iOS, ce qui est automatisé, ce qui reste manuel, et les règles App Store à ne
+pas réintroduire.
+
+### Non réalisable depuis cet environnement
+
+- Aucun Android SDK ni Xcode n'est disponible ici : les builds et archives finales sont
+  exécutés par vous (CI ou poste local). Le code Gradle et les workflows ont été relus
+  mais non compilés.
+- Aucune clé de signature, aucun `.p8`, aucune clé Maps n'a été créée ou inventée.
+
+### Points de vigilance
+
+- La variante **iOS** de préproduction n'existe pas côté Xcode : voir `docs/RELEASE.md`.
+- Aucun projet Supabase de préproduction n'est décrit : ne pas distribuer l'APK staging
+  avant d'en avoir un.
+- La clé Maps doit être restreinte **avant** la publication : sans restriction, elle est
+  utilisable par n'importe qui.
+- `flutter build apk` sans `--flavor` échoue désormais : c'est voulu, mais tout script ou
+  habitude locale doit être mis à jour (`--flavor production`).
+
+---
+
 ## Lot 5 — Authentification, comptes bloqués, administration, audit (26/11/2026)
 
 ### Corrigé

@@ -50,6 +50,10 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Clé Google Maps : restreinte côté Google Cloud au package
+             com.godepanne.app (+ variante .staging) et à l'empreinte SHA-1 de la
+             clé de signature. Une clé volée dans l'APK ne peut donc pas servir
+             ailleurs. Voir docs/RELEASE.md. -->
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${MAPS_API_KEY}"/>
