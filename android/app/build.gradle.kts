@@ -111,6 +111,14 @@ android {
     // Deux variantes (--flavor). `staging` a un identifiant distinct pour pouvoir
     // installer les deux applications côte à côte et ne jamais publier un build
     // de test par erreur. Le nom affiché vient de resValue.
+    // AGP 9 désactive par défaut les valeurs de ressources par variante :
+    // sans ceci, `resValue("string", "app_name", ...)` fait échouer la
+    // configuration (« contains custom resource values, but the feature is
+    // disabled »).
+    buildFeatures {
+        resValues = true
+    }
+
     flavorDimensions += "env"
     productFlavors {
         create("production") {
