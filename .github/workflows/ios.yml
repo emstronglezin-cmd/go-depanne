@@ -19,7 +19,9 @@ jobs:
   # ---------------------------------------------------------------------------
   verifier:
     name: Analyse, tests, compilation iOS
-    runs-on: macos-15
+    # Image macOS la plus récente : Xcode 26 est nécessaire pour la version
+    # d'outils (Swift 6.2) de firebase-ios-sdk 13.2.
+    runs-on: macos-26
     timeout-minutes: 60
     env:
       MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
@@ -29,11 +31,30 @@ jobs:
       - name: Récupérer le code
         uses: actions/checkout@v4
 
-      - name: Xcode
+      # Firebase iOS SDK 13.2 (exigé par firebase_messaging 17.1.0) déclare
+      # swift-tools-version 6.2 : il faut Xcode 26 ou plus récent. Le Xcode par
+      # défaut de l'image runner est plus ancien, d'où la sélection explicite du
+      # plus récent installé — sinon `xcodebuild` échoue sur
+      # « contains incompatible tools version ».
+      - name: Xcode le plus récent
         run: |
           set -euo pipefail
+          CANDIDAT=""
+          for app in $(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V); do
+            CANDIDAT="$app"
+          done
+          if [ -n "$CANDIDAT" ]; then
+            sudo xcode-select -s "$CANDIDAT/Contents/Developer"
+          fi
           xcodebuild -version
-          sudo xcode-select -s /Applications/Xcode.app
+          swift --version
+          # Garde-fou : Swift 6.2 minimum pour résoudre firebase-ios-sdk 13.
+          SWIFT_MAJEUR=$(swift -version 2>&1 | sed -nE 's/.*Swift version ([0-9]+)\.([0-9]+).*/\1/p' | head -1)
+          SWIFT_MINEUR=$(swift -version 2>&1 | sed -nE 's/.*Swift version ([0-9]+)\.([0-9]+).*/\2/p' | head -1)
+          if [ "${SWIFT_MAJEUR:-0}" -lt 6 ] || { [ "${SWIFT_MAJEUR:-0}" -eq 6 ] && [ "${SWIFT_MINEUR:-0}" -lt 2 ]; }; then
+            echo "::error::Swift ${SWIFT_MAJEUR:-?}.${SWIFT_MINEUR:-?} détecté : firebase-ios-sdk 13 exige Swift 6.2 (Xcode 26+)."
+            exit 1
+          fi
 
       - name: Flutter
         uses: subosito/flutter-action@v2
@@ -95,7 +116,9 @@ jobs:
     name: Archive signée + TestFlight
     needs: verifier
     if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-15
+    # Image macOS la plus récente : Xcode 26 est nécessaire pour la version
+    # d'outils (Swift 6.2) de firebase-ios-sdk 13.2.
+    runs-on: macos-26
     timeout-minutes: 90
     env:
       TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
@@ -127,6 +150,20 @@ jobs:
       - name: Récupérer le code
         if: steps.secrets.outputs.pret == 'true'
         uses: actions/checkout@v4
+
+      - name: Xcode le plus récent
+        if: steps.secrets.outputs.pret == 'true'
+        run: |
+          set -euo pipefail
+          CANDIDAT=""
+          for app in $(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V); do
+            CANDIDAT="$app"
+          done
+          if [ -n "$CANDIDAT" ]; then
+            sudo xcode-select -s "$CANDIDAT/Contents/Developer"
+          fi
+          xcodebuild -version
+          swift --version
 
       - name: Flutter
         if: steps.secrets.outputs.pret == 'true'
