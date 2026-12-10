@@ -92,6 +92,32 @@ renommés (`FCM_SERVICE_ACCOUNT_JSON`, `CLEANUP_CRON_SECRET`, `HEALTH_REPORT_SEC
 Firebase présenté comme obligatoire, `source = 'web_portal'` explicitement décrit comme
 non probant.
 
+### Problèmes de build trouvés et corrigés en vérifiant la CI
+
+1. **`scripts/ios_configure_signing.sh` n'était pas exécutable** dans le dépôt (mode
+   100644) : le job iOS échouait sur `Permission denied` avant même de compiler. Corrigé
+   (`git update-index --chmod=+x`), idem pour les scripts Python ajoutés.
+2. **Xcode trop ancien pour Firebase iOS** : `xcodebuild` échouait sur
+   « Dependencies could not be resolved because 'firebase-ios-sdk' >= 13.0.0 contains
+   incompatible tools version (6.2.0) ». `firebase_messaging` 17.1.0 exige
+   `firebase-ios-sdk` 13.2, qui exige Swift 6.2 (Xcode 26). Le workflow utilise l'image
+   macOS la plus récente, sélectionne le Xcode le plus élevé installé et vérifie
+   `swift >= 6.2` avec un message d'erreur explicite. Job iOS **vert** ensuite
+   (compilation sans signature + contrôle des entitlements).
+3. **CI** : `dart format --set-exit-if-changed lib test` est désormais vérifié.
+
+### Constat de déploiement (audit du projet distant)
+
+- Migration `push_fid` appliquée en production le 10/12/2026 (colonne, contrainte,
+  trigger et index vérifiés juste après).
+- Fonctions Edge **non déployées** : `create-portal-payment`, `cleanup-orphan-files`.
+- Secrets Edge **absents** : `FCM_SERVICE_ACCOUNT_JSON`, `HEALTH_REPORT_SECRET`,
+  `ALERT_WEBHOOK_URL`, `PUSH_WEBHOOK_SECRET`, `CLEANUP_CRON_SECRET`. Sans
+  `FCM_SERVICE_ACCOUNT_JSON`, `dispatch-push` ne peut envoyer **aucune** notification,
+  même avec un APK parfaitement configuré.
+- Secrets GitHub **`STAGING_*` absents** : le workflow `backend-smoke` s'arrête proprement
+  (message explicite, aucun repli sur la production) et l'APK staging n'est pas construit.
+
 ### Reste à valider sur un téléphone
 
 Réception d'une notification app **fermée**, **en arrière-plan** et **ouverte** (Android
