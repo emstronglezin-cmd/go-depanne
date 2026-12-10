@@ -42,11 +42,16 @@ class _AdminShellState extends State<AdminShell> {
         selectedIndex: _index,
         onDestinationSelected: (value) => setState(() => _index = value),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.insights_outlined), label: 'Tableau'),
-          NavigationDestination(icon: Icon(Icons.verified_outlined), label: 'KYC'),
-          NavigationDestination(icon: Icon(Icons.gavel_outlined), label: 'Litiges'),
-          NavigationDestination(icon: Icon(Icons.people_outline), label: 'Comptes'),
-          NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profil'),
+          NavigationDestination(
+              icon: Icon(Icons.insights_outlined), label: 'Tableau'),
+          NavigationDestination(
+              icon: Icon(Icons.verified_outlined), label: 'KYC'),
+          NavigationDestination(
+              icon: Icon(Icons.gavel_outlined), label: 'Litiges'),
+          NavigationDestination(
+              icon: Icon(Icons.people_outline), label: 'Comptes'),
+          NavigationDestination(
+              icon: Icon(Icons.person_outline), label: 'Profil'),
         ],
       ),
     );
@@ -72,7 +77,8 @@ class AdminDashboardPage extends StatelessWidget {
                 children: [
                   _Stat('Utilisateurs', '${stats['usersCount'] ?? 0}'),
                   _Stat('Missions', '${stats['missionsCount'] ?? 0}'),
-                  _Stat('Techniciens actifs', '${stats['activeTechnicians'] ?? 0}'),
+                  _Stat('Techniciens actifs',
+                      '${stats['activeTechnicians'] ?? 0}'),
                   _Stat(
                     'Revenu enregistré',
                     formatFcfa((stats['revenueXof'] as num?)?.toInt() ?? 0),
@@ -96,10 +102,14 @@ class AdminDashboardPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Commission standard : ${formatRate(s.commissionRate)}'),
-                    Text('Commission Premium : ${formatRate(s.premiumCommissionRate)}'),
-                    Text('Premium (${s.premiumDays} j) : ${formatFcfa(s.premiumPrice)}'),
-                    Text('Boost (${s.boostDays} j) : ${formatFcfa(s.boostPrice)}'),
+                    Text(
+                        'Commission standard : ${formatRate(s.commissionRate)}'),
+                    Text(
+                        'Commission Premium : ${formatRate(s.premiumCommissionRate)}'),
+                    Text(
+                        'Premium (${s.premiumDays} j) : ${formatFcfa(s.premiumPrice)}'),
+                    Text(
+                        'Boost (${s.boostDays} j) : ${formatFcfa(s.boostPrice)}'),
                     Text('Plafond de dette : ${formatFcfa(s.debtLimit)}'),
                     Text('Version CGU : ${s.cguVersion}'),
                     Text(
@@ -111,7 +121,8 @@ class AdminDashboardPage extends StatelessWidget {
                       secondary: true,
                       onPressed: () => Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (_) => _EditSettingsPage(initial: s)),
+                        MaterialPageRoute(
+                            builder: (_) => _EditSettingsPage(initial: s)),
                       ),
                     ),
                   ],
@@ -135,14 +146,18 @@ class _EditSettingsPage extends StatefulWidget {
 }
 
 class _EditSettingsPageState extends State<_EditSettingsPage> {
-  late final _commPct =
-      TextEditingController(text: (widget.initial.commissionRate * 100).toStringAsFixed(1));
-  late final _premCommPct =
-      TextEditingController(text: (widget.initial.premiumCommissionRate * 100).toStringAsFixed(1));
-  late final _premPrice = TextEditingController(text: '${widget.initial.premiumPrice}');
-  late final _boostPrice = TextEditingController(text: '${widget.initial.boostPrice}');
-  late final _debtLimit = TextEditingController(text: '${widget.initial.debtLimit}');
-  late final _cguVersion = TextEditingController(text: widget.initial.cguVersion);
+  late final _commPct = TextEditingController(
+      text: (widget.initial.commissionRate * 100).toStringAsFixed(1));
+  late final _premCommPct = TextEditingController(
+      text: (widget.initial.premiumCommissionRate * 100).toStringAsFixed(1));
+  late final _premPrice =
+      TextEditingController(text: '${widget.initial.premiumPrice}');
+  late final _boostPrice =
+      TextEditingController(text: '${widget.initial.boostPrice}');
+  late final _debtLimit =
+      TextEditingController(text: '${widget.initial.debtLimit}');
+  late final _cguVersion =
+      TextEditingController(text: widget.initial.cguVersion);
   late bool _premiumEnabled = widget.initial.premiumEnabled;
   late bool _boostEnabled = widget.initial.boostEnabled;
   late bool _allowPartial = widget.initial.allowPartialCommissionSettlement;
@@ -160,10 +175,14 @@ class _EditSettingsPageState extends State<_EditSettingsPage> {
   }
 
   Future<void> _save() async {
-    final cRate = (double.tryParse(_commPct.text.replaceAll(',', '.')) ?? 5) / 100;
-    final pRate = (double.tryParse(_premCommPct.text.replaceAll(',', '.')) ?? 3) / 100;
+    final cRate =
+        (double.tryParse(_commPct.text.replaceAll(',', '.')) ?? 5) / 100;
+    final pRate =
+        (double.tryParse(_premCommPct.text.replaceAll(',', '.')) ?? 3) / 100;
     if (cRate <= 0 || cRate > 0.5 || pRate < 0 || pRate > cRate) {
-      showNotice(context, 'Taux invalides (standard <= 50 %, premium <= standard).', error: true);
+      showNotice(
+          context, 'Taux invalides (standard <= 50 %, premium <= standard).',
+          error: true);
       return;
     }
     setState(() => _saving = true);
@@ -172,11 +191,14 @@ class _EditSettingsPageState extends State<_EditSettingsPage> {
             MonetizationSettings(
               commissionRate: cRate,
               premiumCommissionRate: pRate,
-              premiumPrice: int.tryParse(_premPrice.text) ?? widget.initial.premiumPrice,
-              boostPrice: int.tryParse(_boostPrice.text) ?? widget.initial.boostPrice,
+              premiumPrice:
+                  int.tryParse(_premPrice.text) ?? widget.initial.premiumPrice,
+              boostPrice:
+                  int.tryParse(_boostPrice.text) ?? widget.initial.boostPrice,
               boostDays: widget.initial.boostDays,
               premiumDays: widget.initial.premiumDays,
-              debtLimit: int.tryParse(_debtLimit.text) ?? widget.initial.debtLimit,
+              debtLimit:
+                  int.tryParse(_debtLimit.text) ?? widget.initial.debtLimit,
               allowInAppDigitalSaspay: widget.initial.allowInAppDigitalSaspay,
               premiumEnabled: _premiumEnabled,
               boostEnabled: _boostEnabled,
@@ -209,19 +231,22 @@ class _EditSettingsPageState extends State<_EditSettingsPage> {
           TextField(
             controller: _commPct,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'Taux commission standard (%)'),
+            decoration: const InputDecoration(
+                labelText: 'Taux commission standard (%)'),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _premCommPct,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'Taux commission Premium (%)'),
+            decoration:
+                const InputDecoration(labelText: 'Taux commission Premium (%)'),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _premPrice,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Prix Premium (F CFA)'),
+            decoration:
+                const InputDecoration(labelText: 'Prix Premium (F CFA)'),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -233,7 +258,8 @@ class _EditSettingsPageState extends State<_EditSettingsPage> {
           TextField(
             controller: _debtLimit,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Plafond commission due (F CFA)'),
+            decoration: const InputDecoration(
+                labelText: 'Plafond commission due (F CFA)'),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -257,7 +283,8 @@ class _EditSettingsPageState extends State<_EditSettingsPage> {
             onChanged: (v) => setState(() => _allowPartial = v),
           ),
           const SizedBox(height: 16),
-          PrimaryButton(label: 'Enregistrer', loading: _saving, onPressed: _save),
+          PrimaryButton(
+              label: 'Enregistrer', loading: _saving, onPressed: _save),
         ],
       ),
     );
@@ -278,7 +305,9 @@ class _Stat extends StatelessWidget {
         child: Row(
           children: [
             Expanded(child: Text(label)),
-            Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+            Text(value,
+                style:
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
           ],
         ),
       ),
@@ -299,9 +328,11 @@ class _AdminValidationPageState extends State<AdminValidationPage> {
   bool _matches(TechnicianProfile t) {
     switch (_filter) {
       case 'queue':
-        return t.verificationStatus == 'pending' || t.verificationStatus == 'under_review';
+        return t.verificationStatus == 'pending' ||
+            t.verificationStatus == 'under_review';
       case 'incomplete':
-        return t.verificationStatus == 'incomplete' || t.verificationStatus == 'not_submitted';
+        return t.verificationStatus == 'incomplete' ||
+            t.verificationStatus == 'not_submitted';
       case 'rejected':
         return t.verificationStatus == 'rejected' ||
             t.verificationStatus == 'resubmission_required';
@@ -357,14 +388,16 @@ class _AdminValidationPageState extends State<AdminValidationPage> {
                 return ListView.separated(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                   itemCount: items.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 10),
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: 10),
                   itemBuilder: (context, index) {
                     final tech = items[index];
                     return SoftCard(
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => _AdminKycDetailPage(technicianId: tech.id),
+                          builder: (_) =>
+                              _AdminKycDetailPage(technicianId: tech.id),
                         ),
                       ),
                       child: Row(
@@ -375,23 +408,30 @@ class _AdminValidationPageState extends State<AdminValidationPage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(tech.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                                Text(tech.name,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700)),
                                 Text(
                                   '${tech.city} · ${tech.services.map((id) => serviceById(id).label).join(', ')}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                                  style: const TextStyle(
+                                      color: AppColors.muted, fontSize: 12),
                                 ),
                                 const SizedBox(height: 6),
                                 Wrap(
                                   spacing: 6,
                                   children: [
                                     StatusPill(
-                                      label: kycStatusLabel(tech.verificationStatus),
-                                      tone: kycStatusTone(tech.verificationStatus),
+                                      label: kycStatusLabel(
+                                          tech.verificationStatus),
+                                      tone: kycStatusTone(
+                                          tech.verificationStatus),
                                     ),
                                     StatusPill(
-                                      label: tech.hasBothSides ? 'Recto + Verso' : 'Pièce incomplète',
+                                      label: tech.hasBothSides
+                                          ? 'Recto + Verso'
+                                          : 'Pièce incomplète',
                                       tone: tech.hasBothSides ? 'good' : 'warn',
                                     ),
                                   ],
@@ -399,7 +439,8 @@ class _AdminValidationPageState extends State<AdminValidationPage> {
                               ],
                             ),
                           ),
-                          const Icon(Icons.chevron_right, color: AppColors.muted),
+                          const Icon(Icons.chevron_right,
+                              color: AppColors.muted),
                         ],
                       ),
                     );
@@ -440,7 +481,9 @@ class _AdminKycDetailPageState extends State<_AdminKycDetailPage> {
   Future<void> _startReview() async {
     setState(() => _busy = true);
     try {
-      await context.read<FunctionsClient>().call('startKycReview', {'uid': widget.technicianId});
+      await context
+          .read<FunctionsClient>()
+          .call('startKycReview', {'uid': widget.technicianId});
       if (!mounted) return;
       showNotice(context, 'Dossier passé en cours d’analyse.');
       setState(_reload);
@@ -472,10 +515,15 @@ class _AdminKycDetailPageState extends State<_AdminKycDetailPage> {
                   hintText: 'Ex : verso flou ou expiré…',
                 ),
               )
-            : const Text('Le dépanneur sera marqué comme vérifié et pourra accepter des missions.'),
+            : const Text(
+                'Le dépanneur sera marqué comme vérifié et pourra accepter des missions.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirmer')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Annuler')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Confirmer')),
         ],
       ),
     );
@@ -508,7 +556,8 @@ class _AdminKycDetailPageState extends State<_AdminKycDetailPage> {
       body: FutureBuilder<AdminKycDossier>(
         future: _future,
         builder: (context, snap) {
-          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+          if (snap.connectionState == ConnectionState.waiting &&
+              !snap.hasData) {
             return const LoadingCenter();
           }
           if (snap.hasError || !snap.hasData) {
@@ -532,7 +581,8 @@ class _AdminKycDetailPageState extends State<_AdminKycDetailPage> {
                         Expanded(
                           child: Text(
                             tech.name,
-                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                            style: const TextStyle(
+                                fontSize: 20, fontWeight: FontWeight.w700),
                           ),
                         ),
                         StatusPill(
@@ -542,10 +592,13 @@ class _AdminKycDetailPageState extends State<_AdminKycDetailPage> {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    Text('Ville : ${tech.city} · Tél : ${displayPhone(user?.phone)}'),
+                    Text(
+                        'Ville : ${tech.city} · Tél : ${displayPhone(user?.phone)}'),
                     Text('E-mail : ${user?.email ?? '—'}'),
-                    Text('Type déclaré : ${kycDocumentTypeLabel(tech.kycDocumentType)}'),
-                    Text('Métiers : ${tech.services.map((id) => serviceById(id).label).join(', ')}'),
+                    Text(
+                        'Type déclaré : ${kycDocumentTypeLabel(tech.kycDocumentType)}'),
+                    Text(
+                        'Métiers : ${tech.services.map((id) => serviceById(id).label).join(', ')}'),
                     if ((tech.rejectionNote ?? '').isNotEmpty) ...[
                       const SizedBox(height: 8),
                       Text(
@@ -579,14 +632,17 @@ class _AdminKycDetailPageState extends State<_AdminKycDetailPage> {
               PrimaryButton(
                 label: 'Valider le dossier',
                 loading: _busy,
-                onPressed: (!tech.hasBothSides || _busy) ? null : () => _decide('approved'),
+                onPressed: (!tech.hasBothSides || _busy)
+                    ? null
+                    : () => _decide('approved'),
               ),
               const SizedBox(height: 8),
               PrimaryButton(
                 label: 'Demander une resoumission',
                 secondary: true,
                 loading: _busy,
-                onPressed: _busy ? null : () => _decide('resubmission_required'),
+                onPressed:
+                    _busy ? null : () => _decide('resubmission_required'),
               ),
               const SizedBox(height: 8),
               PrimaryButton(
@@ -614,7 +670,8 @@ class _AdminKycDetailPageState extends State<_AdminKycDetailPage> {
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           if ((r.note ?? '').isNotEmpty)
-                            Text(r.note!, style: const TextStyle(color: AppColors.muted)),
+                            Text(r.note!,
+                                style: const TextStyle(color: AppColors.muted)),
                         ],
                       ),
                     ),
@@ -642,7 +699,9 @@ class _AdminSidePreview extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700))),
+              Expanded(
+                  child: Text(label,
+                      style: const TextStyle(fontWeight: FontWeight.w700))),
               StatusPill(
                 label: (path ?? '').isEmpty ? 'Manquant' : 'Présent',
                 tone: (path ?? '').isEmpty ? 'bad' : 'good',
@@ -727,14 +786,18 @@ class AdminOperationsPage extends StatelessWidget {
                                 const Spacer(),
                                 Text(
                                   formatWhen(d.createdAt),
-                                  style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                                  style: const TextStyle(
+                                      color: AppColors.muted, fontSize: 12),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 6),
-                            Text(d.reason, style: const TextStyle(fontWeight: FontWeight.w600)),
+                            Text(d.reason,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600)),
                             if (d.claimedAmount != null)
-                              Text('Montant contesté : ${formatFcfa(d.claimedAmount!)}'),
+                              Text(
+                                  'Montant contesté : ${formatFcfa(d.claimedAmount!)}'),
                             if ((d.resolutionNote ?? '').isNotEmpty)
                               Text(
                                 'Résolution : ${d.resolutionNote}',
@@ -767,7 +830,8 @@ class AdminOperationsPage extends StatelessWidget {
             builder: (context, snap) {
               final items = snap.data ?? const <FinancialLedgerEntry>[];
               if (items.isEmpty) {
-                return const SoftCard(child: Text('Aucune écriture comptable.'));
+                return const SoftCard(
+                    child: Text('Aucune écriture comptable.'));
               }
               return Column(
                 children: [
@@ -783,18 +847,21 @@ class AdminOperationsPage extends StatelessWidget {
                                 Expanded(
                                   child: Text(
                                     e.label,
-                                    style: const TextStyle(fontWeight: FontWeight.w700),
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700),
                                   ),
                                 ),
                                 Text(
                                   formatWhen(e.createdAt),
-                                  style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                                  style: const TextStyle(
+                                      color: AppColors.muted, fontSize: 12),
                                 ),
                               ],
                             ),
                             Text(
                               'Brut : ${formatFcfa(e.grossAmount)} · Δ Commission : ${e.commissionDelta >= 0 ? '+' : ''}${formatFcfa(e.commissionDelta)}',
-                              style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                              style: const TextStyle(
+                                  color: AppColors.muted, fontSize: 13),
                             ),
                           ],
                         ),
@@ -825,32 +892,45 @@ class AdminOperationsPage extends StatelessWidget {
                 initialValue: nextStatus,
                 decoration: const InputDecoration(labelText: 'Décision'),
                 items: const [
-                  DropdownMenuItem(value: 'resolved_adjusted', child: Text('Ajuster la commission')),
-                  DropdownMenuItem(value: 'resolved_upheld', child: Text('Maintenir tel quel')),
-                  DropdownMenuItem(value: 'rejected', child: Text('Rejeter la demande')),
+                  DropdownMenuItem(
+                      value: 'resolved_adjusted',
+                      child: Text('Ajuster la commission')),
+                  DropdownMenuItem(
+                      value: 'resolved_upheld',
+                      child: Text('Maintenir tel quel')),
+                  DropdownMenuItem(
+                      value: 'rejected', child: Text('Rejeter la demande')),
                 ],
-                onChanged: (v) => setState(() => nextStatus = v ?? 'resolved_upheld'),
+                onChanged: (v) =>
+                    setState(() => nextStatus = v ?? 'resolved_upheld'),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: delta,
-                keyboardType: const TextInputType.numberWithOptions(signed: true),
+                keyboardType:
+                    const TextInputType.numberWithOptions(signed: true),
                 decoration: const InputDecoration(
                   labelText: 'Ajustement dette dépanneur (F CFA)',
-                  helperText: 'Ex : -500 pour créditer/réduire la dette de 500 F CFA',
+                  helperText:
+                      'Ex : -500 pour créditer/réduire la dette de 500 F CFA',
                 ),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: note,
                 maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Note de résolution'),
+                decoration:
+                    const InputDecoration(labelText: 'Note de résolution'),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Appliquer')),
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Annuler')),
+            TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Appliquer')),
           ],
         ),
       ),
@@ -893,7 +973,8 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
             child: TextField(
               decoration: const InputDecoration(labelText: 'Rechercher'),
-              onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
+              onChanged: (value) =>
+                  setState(() => _query = value.trim().toLowerCase()),
             ),
           ),
           Expanded(
@@ -915,7 +996,8 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                 return ListView.separated(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                   itemCount: items.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 8),
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: 8),
                   itemBuilder: (context, index) {
                     final user = items[index];
                     return SoftCard(
@@ -927,10 +1009,13 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(user.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                                Text(user.name,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700)),
                                 Text(
                                   '${user.role} · ${user.city}',
-                                  style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                                  style: const TextStyle(
+                                      color: AppColors.muted, fontSize: 12),
                                 ),
                               ],
                             ),
@@ -963,7 +1048,8 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
         'blocked': !user.blocked,
       });
       if (context.mounted) {
-        showNotice(context, user.blocked ? 'Compte débloqué.' : 'Compte bloqué.');
+        showNotice(
+            context, user.blocked ? 'Compte débloqué.' : 'Compte bloqué.');
       }
     } catch (e) {
       if (context.mounted) showNotice(context, '$e', error: true);

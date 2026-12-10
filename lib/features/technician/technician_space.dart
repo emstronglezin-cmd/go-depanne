@@ -87,7 +87,8 @@ class TechnicianHomePage extends StatelessWidget {
           return StreamBuilder<TechnicianProfile?>(
             stream: techService.watch(user.id),
             builder: (context, snap) {
-              if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+              if (snap.connectionState == ConnectionState.waiting &&
+                  !snap.hasData) {
                 return const LoadingCenter();
               }
               final tech = snap.data;
@@ -117,27 +118,34 @@ class TechnicianHomePage extends StatelessWidget {
                             child: SoftCard(
                               onTap: () => Navigator.push(
                                 context,
-                                MaterialPageRoute(builder: (_) => const DocumentsPage()),
+                                MaterialPageRoute(
+                                    builder: (_) => const DocumentsPage()),
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.badge_outlined, color: AppColors.warning),
+                                  const Icon(Icons.badge_outlined,
+                                      color: AppColors.warning),
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Row(
                                           children: [
                                             const Expanded(
                                               child: Text(
                                                 'Vérification d’identité',
-                                                style: TextStyle(fontWeight: FontWeight.w700),
+                                                style: TextStyle(
+                                                    fontWeight:
+                                                        FontWeight.w700),
                                               ),
                                             ),
                                             StatusPill(
-                                              label: kycStatusLabel(tech.verificationStatus),
-                                              tone: kycStatusTone(tech.verificationStatus),
+                                              label: kycStatusLabel(
+                                                  tech.verificationStatus),
+                                              tone: kycStatusTone(
+                                                  tech.verificationStatus),
                                             ),
                                           ],
                                         ),
@@ -146,7 +154,9 @@ class TechnicianHomePage extends StatelessWidget {
                                           tech.hasBothSides
                                               ? 'Touchez pour suivre ou soumettre votre dossier recto/verso.'
                                               : 'Téléversez le recto et le verso de votre pièce.',
-                                          style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                                          style: const TextStyle(
+                                              color: AppColors.muted,
+                                              fontSize: 13),
                                         ),
                                       ],
                                     ),
@@ -162,7 +172,8 @@ class TechnicianHomePage extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const StatusPill(label: 'Plafond dépassé', tone: 'bad'),
+                                  const StatusPill(
+                                      label: 'Plafond dépassé', tone: 'bad'),
                                   const SizedBox(height: 8),
                                   Text(
                                     'Votre commission due (${formatFcfa(tech.commissionDue)}) dépasse le plafond (${formatFcfa(settings.debtLimit)}). Réglez tout ou partie de ce solde pour redevenir disponible.',
@@ -174,7 +185,8 @@ class TechnicianHomePage extends StatelessWidget {
                                     onPressed: () => Navigator.push(
                                       context,
                                       MaterialPageRoute(
-                                        builder: (_) => const PaymentPage(kind: 'commission_settlement'),
+                                        builder: (_) => const PaymentPage(
+                                            kind: 'commission_settlement'),
                                       ),
                                     ),
                                   ),
@@ -195,12 +207,14 @@ class TechnicianHomePage extends StatelessWidget {
                                       children: [
                                         if (tech.isPremium)
                                           StatusPill(
-                                            label: 'Premium jusqu’au ${formatWhen(tech.premiumUntil)}',
+                                            label:
+                                                'Premium jusqu’au ${formatWhen(tech.premiumUntil)}',
                                             tone: 'good',
                                           ),
                                         if (tech.isFeatured)
                                           StatusPill(
-                                            label: 'Mis en avant jusqu’au ${formatWhen(tech.featuredUntil)}',
+                                            label:
+                                                'Mis en avant jusqu’au ${formatWhen(tech.featuredUntil)}',
                                             tone: 'live',
                                           ),
                                       ],
@@ -215,23 +229,29 @@ class TechnicianHomePage extends StatelessWidget {
                             children: [
                               SwitchListTile(
                                 contentPadding: EdgeInsets.zero,
-                                title: const Text('Disponible pour des missions'),
+                                title:
+                                    const Text('Disponible pour des missions'),
                                 value: tech.available,
                                 onChanged: (value) async {
-                                  final technicians = context.read<TechnicianService>();
+                                  final technicians =
+                                      context.read<TechnicianService>();
                                   try {
-                                    await technicians.setAvailability(user.id, value);
+                                    await technicians.setAvailability(
+                                        user.id, value);
                                   } catch (e) {
-                                    if (context.mounted) showNotice(context, '$e', error: true);
+                                    if (context.mounted)
+                                      showNotice(context, '$e', error: true);
                                   }
                                 },
                               ),
                               Align(
                                 alignment: Alignment.centerLeft,
-                                child: Text('Rayon d’intervention : ${tech.zoneRadiusKm.round()} km'),
+                                child: Text(
+                                    'Rayon d’intervention : ${tech.zoneRadiusKm.round()} km'),
                               ),
                               Slider(
-                                value: tech.zoneRadiusKm.clamp(1, 80).toDouble(),
+                                value:
+                                    tech.zoneRadiusKm.clamp(1, 80).toDouble(),
                                 min: 1,
                                 max: 80,
                                 onChanged: (value) {},
@@ -246,7 +266,8 @@ class TechnicianHomePage extends StatelessWidget {
                                     }
                                     return;
                                   }
-                                  final technicians = context.read<TechnicianService>();
+                                  final technicians =
+                                      context.read<TechnicianService>();
                                   try {
                                     await technicians.updateZone(
                                       uid: user.id,
@@ -256,7 +277,8 @@ class TechnicianHomePage extends StatelessWidget {
                                       city: tech.city,
                                     );
                                   } catch (e) {
-                                    if (context.mounted) showNotice(context, '$e', error: true);
+                                    if (context.mounted)
+                                      showNotice(context, '$e', error: true);
                                   }
                                 },
                               ),
@@ -276,7 +298,8 @@ class TechnicianHomePage extends StatelessWidget {
                               showNotice(context, places.error!, error: true);
                               return;
                             }
-                            final technicians = context.read<TechnicianService>();
+                            final technicians =
+                                context.read<TechnicianService>();
                             try {
                               await technicians.updateZone(
                                 uid: user.id,
@@ -285,9 +308,11 @@ class TechnicianHomePage extends StatelessWidget {
                                 lng: places.lng,
                                 city: places.city,
                               );
-                              if (context.mounted) showNotice(context, 'Zone mise à jour.');
+                              if (context.mounted)
+                                showNotice(context, 'Zone mise à jour.');
                             } catch (e) {
-                              if (context.mounted) showNotice(context, '$e', error: true);
+                              if (context.mounted)
+                                showNotice(context, '$e', error: true);
                             }
                           },
                         ),
@@ -298,7 +323,8 @@ class TechnicianHomePage extends StatelessWidget {
                           icon: Icons.badge_outlined,
                           onPressed: () => Navigator.push(
                             context,
-                            MaterialPageRoute(builder: (_) => const DocumentsPage()),
+                            MaterialPageRoute(
+                                builder: (_) => const DocumentsPage()),
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -306,22 +332,27 @@ class TechnicianHomePage extends StatelessWidget {
                           alignment: Alignment.centerLeft,
                           child: Text(
                             'Demandes ouvertes',
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                            style: TextStyle(
+                                fontSize: 18, fontWeight: FontWeight.w700),
                           ),
                         ),
                       ],
                     ),
                   ),
                   StreamBuilder<List<Mission>>(
-                    stream: context.read<MissionService>().watchOpenBroadcasts(),
+                    stream:
+                        context.read<MissionService>().watchOpenBroadcasts(),
                     builder: (context, missionSnap) {
                       final items = (missionSnap.data ?? const <Mission>[])
-                          .where((mission) => tech.services.contains(mission.serviceType))
+                          .where((mission) =>
+                              tech.services.contains(mission.serviceType))
                           .toList();
                       if (items.isEmpty) {
                         return const Padding(
                           padding: EdgeInsets.all(20),
-                          child: SoftCard(child: Text('Aucune demande compatible pour le moment.')),
+                          child: SoftCard(
+                              child: Text(
+                                  'Aucune demande compatible pour le moment.')),
                         );
                       }
                       return Column(
@@ -361,7 +392,8 @@ class TechnicianJobsPage extends StatelessWidget {
           if (items.isEmpty) {
             return const EmptyState(
               title: 'Aucune mission assignée',
-              body: 'Les missions que vous acceptez apparaîtront ici, avec leur historique.',
+              body:
+                  'Les missions que vous acceptez apparaîtront ici, avec leur historique.',
             );
           }
           return ListView.separated(
@@ -386,7 +418,8 @@ class _JobCard extends StatelessWidget {
     return SoftCard(
       onTap: () => Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => MissionDetailPage(missionId: mission.id)),
+        MaterialPageRoute(
+            builder: (_) => MissionDetailPage(missionId: mission.id)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -395,17 +428,21 @@ class _JobCard extends StatelessWidget {
             serviceById(mission.serviceType).label,
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
-          Text(mission.description, maxLines: 2, overflow: TextOverflow.ellipsis),
+          Text(mission.description,
+              maxLines: 2, overflow: TextOverflow.ellipsis),
           const SizedBox(height: 4),
           // Avant acceptation : quartier seul, jamais l'adresse ni l'appel direct.
           Row(
             children: [
-              const Icon(Icons.place_outlined, size: 14, color: AppColors.muted),
+              const Icon(Icons.place_outlined,
+                  size: 14, color: AppColors.muted),
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
                   mission.exactAddressVisible
-                      ? (mission.address.isNotEmpty ? mission.address : mission.city)
+                      ? (mission.address.isNotEmpty
+                          ? mission.address
+                          : mission.city)
                       : 'Secteur approximatif · ${mission.city}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -474,7 +511,8 @@ class EarningsPage extends StatelessWidget {
                             ),
                             StatusPill(
                               label: 'Taux ${formatRate(activeRate)}',
-                              tone: tech?.isPremium == true ? 'good' : 'neutral',
+                              tone:
+                                  tech?.isPremium == true ? 'good' : 'neutral',
                             ),
                           ],
                         ),
@@ -549,10 +587,12 @@ class EarningsPage extends StatelessWidget {
                   StreamBuilder<List<FinancialLedgerEntry>>(
                     stream: techService.watchLedger(user.id),
                     builder: (context, ledgerSnap) {
-                      final entries = ledgerSnap.data ?? const <FinancialLedgerEntry>[];
+                      final entries =
+                          ledgerSnap.data ?? const <FinancialLedgerEntry>[];
                       if (entries.isEmpty) {
                         return const SoftCard(
-                          child: Text('Aucune écriture comptable enregistrée pour le moment.'),
+                          child: Text(
+                              'Aucune écriture comptable enregistrée pour le moment.'),
                         );
                       }
                       return Column(
@@ -569,24 +609,30 @@ class EarningsPage extends StatelessWidget {
                                         Expanded(
                                           child: Text(
                                             entry.label,
-                                            style: const TextStyle(fontWeight: FontWeight.w700),
+                                            style: const TextStyle(
+                                                fontWeight: FontWeight.w700),
                                           ),
                                         ),
                                         Text(
                                           formatWhen(entry.createdAt),
-                                          style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                                          style: const TextStyle(
+                                              color: AppColors.muted,
+                                              fontSize: 12),
                                         ),
                                       ],
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
                                       'Brut : ${formatFcfa(entry.grossAmount)} · Commission : ${entry.commissionDelta >= 0 ? '+' : ''}${formatFcfa(entry.commissionDelta)}',
-                                      style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                                      style: const TextStyle(
+                                          color: AppColors.muted, fontSize: 13),
                                     ),
                                     if (entry.balanceAfter != null)
                                       Text(
                                         'Solde dû après opération : ${formatFcfa(entry.balanceAfter!)}',
-                                        style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.muted),
                                       ),
                                   ],
                                 ),
@@ -627,7 +673,8 @@ class VisibilityPage extends StatelessWidget {
               return StreamBuilder<List<TechnicianEntitlement>>(
                 stream: techService.watchEntitlements(uid),
                 builder: (context, entSnap) {
-                  final entitlements = entSnap.data ?? const <TechnicianEntitlement>[];
+                  final entitlements =
+                      entSnap.data ?? const <TechnicianEntitlement>[];
                   // App Store : aucun prix, aucun renvoi vers un achat web pour un
                   // avantage numérique (règle 3.1.1). Les offres restent visibles
                   // avec leur statut, sans montant ni bouton d'achat hors app.
@@ -644,7 +691,9 @@ class VisibilityPage extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              StatusPill(label: 'Gestion via espace web pro', tone: 'live'),
+                              StatusPill(
+                                  label: 'Gestion via espace web pro',
+                                  tone: 'live'),
                               SizedBox(height: 8),
                               Text(
                                 'Les options numériques (Premium et Mise en avant) ne sont pas vendues dans l’application. Elles sont activées depuis votre espace professionnel sur le web et synchronisées automatiquement ici. Contact : support@godepanne.bf.',
@@ -664,12 +713,18 @@ class VisibilityPage extends StatelessWidget {
                                   const Expanded(
                                     child: Text(
                                       'Pack Premium',
-                                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 17),
                                     ),
                                   ),
                                   StatusPill(
-                                    label: tech?.isPremium == true ? 'Actif' : 'Inactif',
-                                    tone: tech?.isPremium == true ? 'good' : 'neutral',
+                                    label: tech?.isPremium == true
+                                        ? 'Actif'
+                                        : 'Inactif',
+                                    tone: tech?.isPremium == true
+                                        ? 'good'
+                                        : 'neutral',
                                   ),
                                 ],
                               ),
@@ -678,18 +733,22 @@ class VisibilityPage extends StatelessWidget {
                                 hideDigitalOffers
                                     ? '${s.premiumDays} jours · Commission réduite à ${formatRate(s.premiumCommissionRate)}'
                                     : '${formatFcfa(s.premiumPrice)} / ${s.premiumDays} jours · Commission réduite à ${formatRate(s.premiumCommissionRate)}',
-                                style: const TextStyle(color: AppColors.emeraldDeep, fontWeight: FontWeight.w700),
+                                style: const TextStyle(
+                                    color: AppColors.emeraldDeep,
+                                    fontWeight: FontWeight.w700),
                               ),
                               if (tech?.isPremium == true)
                                 Text(
                                   'Valable jusqu’au ${formatWhen(tech!.premiumUntil)}',
-                                  style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                                  style: const TextStyle(
+                                      color: AppColors.muted, fontSize: 13),
                                 ),
                               const SizedBox(height: 8),
                               for (final line in s.premiumBenefits)
                                 Padding(
                                   padding: const EdgeInsets.only(bottom: 4),
-                                  child: Text('• $line', style: const TextStyle(height: 1.35)),
+                                  child: Text('• $line',
+                                      style: const TextStyle(height: 1.35)),
                                 ),
                             ],
                           ),
@@ -705,12 +764,18 @@ class VisibilityPage extends StatelessWidget {
                                   const Expanded(
                                     child: Text(
                                       'Mise en avant (Boost)',
-                                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 17),
                                     ),
                                   ),
                                   StatusPill(
-                                    label: tech?.isFeatured == true ? 'Actif' : 'Inactif',
-                                    tone: tech?.isFeatured == true ? 'live' : 'neutral',
+                                    label: tech?.isFeatured == true
+                                        ? 'Actif'
+                                        : 'Inactif',
+                                    tone: tech?.isFeatured == true
+                                        ? 'live'
+                                        : 'neutral',
                                   ),
                                 ],
                               ),
@@ -719,18 +784,22 @@ class VisibilityPage extends StatelessWidget {
                                 hideDigitalOffers
                                     ? '${s.boostDays} jours'
                                     : '${formatFcfa(s.boostPrice)} / ${s.boostDays} jours',
-                                style: const TextStyle(color: AppColors.emeraldDeep, fontWeight: FontWeight.w700),
+                                style: const TextStyle(
+                                    color: AppColors.emeraldDeep,
+                                    fontWeight: FontWeight.w700),
                               ),
                               if (tech?.isFeatured == true)
                                 Text(
                                   'Valable jusqu’au ${formatWhen(tech!.featuredUntil)}',
-                                  style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                                  style: const TextStyle(
+                                      color: AppColors.muted, fontSize: 13),
                                 ),
                               const SizedBox(height: 8),
                               for (final line in s.boostBenefits)
                                 Padding(
                                   padding: const EdgeInsets.only(bottom: 4),
-                                  child: Text('• $line', style: const TextStyle(height: 1.35)),
+                                  child: Text('• $line',
+                                      style: const TextStyle(height: 1.35)),
                                 ),
                             ],
                           ),
@@ -739,11 +808,13 @@ class VisibilityPage extends StatelessWidget {
                       const SizedBox(height: 18),
                       const Text(
                         'Historique des avantages',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 8),
                       if (entitlements.isEmpty)
-                        const SoftCard(child: Text('Aucun pack activé sur ce compte.'))
+                        const SoftCard(
+                            child: Text('Aucun pack activé sur ce compte.'))
                       else
                         for (final e in entitlements)
                           Padding(
@@ -753,19 +824,28 @@ class VisibilityPage extends StatelessWidget {
                                 children: [
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        Text(e.kindLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
+                                        Text(e.kindLabel,
+                                            style: const TextStyle(
+                                                fontWeight: FontWeight.w700)),
                                         Text(
                                           '${e.sourceLabel} · Expire : ${formatWhen(e.expiresAt)}',
-                                          style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                                          style: const TextStyle(
+                                              color: AppColors.muted,
+                                              fontSize: 12),
                                         ),
                                       ],
                                     ),
                                   ),
                                   StatusPill(
-                                    label: e.isCurrentlyActive ? 'Actif' : 'Expiré',
-                                    tone: e.isCurrentlyActive ? 'good' : 'neutral',
+                                    label: e.isCurrentlyActive
+                                        ? 'Actif'
+                                        : 'Expiré',
+                                    tone: e.isCurrentlyActive
+                                        ? 'good'
+                                        : 'neutral',
                                   ),
                                 ],
                               ),
@@ -781,5 +861,4 @@ class VisibilityPage extends StatelessWidget {
       ),
     );
   }
-
 }

@@ -42,10 +42,13 @@ class _BackendUnavailablePageState extends State<BackendUnavailablePage> {
       await widget.onRetry();
       if (!mounted) return;
       if (!BackendGate.ready) {
-        setState(() => _error = 'Le serveur ne répond toujours pas. Réessayez dans un instant.');
+        setState(() => _error =
+            'Le serveur ne répond toujours pas. Réessayez dans un instant.');
       }
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString().replaceFirst('ConfigurationError: ', ''));
+      if (mounted)
+        setState(() =>
+            _error = e.toString().replaceFirst('ConfigurationError: ', ''));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -61,7 +64,8 @@ class _BackendUnavailablePageState extends State<BackendUnavailablePage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
           children: [
-            const Icon(Icons.cloud_off_outlined, size: 56, color: AppColors.danger),
+            const Icon(Icons.cloud_off_outlined,
+                size: 56, color: AppColors.danger),
             const SizedBox(height: 16),
             const Text(
               'Serveur temporairement indisponible',
@@ -83,7 +87,8 @@ class _BackendUnavailablePageState extends State<BackendUnavailablePage> {
               ),
             ],
             const SizedBox(height: 20),
-            PrimaryButton(label: 'Réessayer', loading: _busy, onPressed: _retry),
+            PrimaryButton(
+                label: 'Réessayer', loading: _busy, onPressed: _retry),
             if (!env.isProduction || BackendGate.failure != null) ...[
               const SizedBox(height: 20),
               SoftCard(
@@ -94,14 +99,16 @@ class _BackendUnavailablePageState extends State<BackendUnavailablePage> {
                     const SizedBox(height: 8),
                     Text(
                       'Environnement : ${env.label}',
-                      style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                      style:
+                          const TextStyle(fontSize: 13, color: AppColors.muted),
                     ),
                     if (widget.detail != null || BackendGate.failure != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
                         child: Text(
                           (widget.detail ?? BackendGate.failure) ?? '',
-                          style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                          style: const TextStyle(
+                              fontSize: 12, color: AppColors.muted),
                         ),
                       ),
                   ],
@@ -123,18 +130,21 @@ class _BackendUnavailablePageState extends State<BackendUnavailablePage> {
                     'conservées ici. Les paiements, la vérification d’identité et les '
                     'opérations d’administration ne sont jamais mises en attente : elles '
                     'échouent et doivent être relancées en ligne.',
-                    style: TextStyle(color: AppColors.muted, height: 1.4, fontSize: 13),
+                    style: TextStyle(
+                        color: AppColors.muted, height: 1.4, fontSize: 13),
                   ),
                   const SizedBox(height: 10),
                   if (pending.isEmpty)
-                    const Text('Aucune action en attente.', style: TextStyle(fontSize: 13))
+                    const Text('Aucune action en attente.',
+                        style: TextStyle(fontSize: 13))
                   else
                     for (final action in pending.items)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 6),
                         child: Row(
                           children: [
-                            const Icon(Icons.schedule, size: 16, color: AppColors.muted),
+                            const Icon(Icons.schedule,
+                                size: 16, color: AppColors.muted),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -181,7 +191,8 @@ class _BackendUnavailablePageState extends State<BackendUnavailablePage> {
 Future<bool> retrySupabaseStartup() async {
   final config = SupabaseConfig(
     url: const String.fromEnvironment('SUPABASE_URL').trim(),
-    publishableKey: const String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY').trim(),
+    publishableKey:
+        const String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY').trim(),
     env: LocalBackendScope.env,
   );
   try {

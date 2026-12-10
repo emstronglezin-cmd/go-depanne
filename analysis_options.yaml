@@ -5,6 +5,10 @@ linter:
     avoid_print: true
     prefer_const_constructors: true
     use_build_context_synchronously: true
+    # Les gardes d'entrée du type `if (x == null) return;` tiennent sur une
+    # ligne : les entourer d'accolades nuit à la lecture des services longs.
+    # Les autres règles de `flutter_lints` restent actives.
+    curly_braces_in_flow_control_structures: false
 
 analyzer:
   errors:

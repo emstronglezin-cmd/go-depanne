@@ -43,7 +43,8 @@ Future<void> main() async {
 /// En production, une configuration incomplète lève [ConfigError] et le
 /// démarrage s'arrête.
 class BackendBootstrap {
-  BackendBootstrap._({required this.env, required this.usingLocal, this.failure});
+  BackendBootstrap._(
+      {required this.env, required this.usingLocal, this.failure});
 
   final AppEnv env;
   final bool usingLocal;
@@ -63,16 +64,19 @@ class BackendBootstrap {
 
     final config = SupabaseConfig(
       url: const String.fromEnvironment('SUPABASE_URL').trim(),
-      publishableKey: const String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY').trim(),
+      publishableKey:
+          const String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY').trim(),
       env: env,
     );
     config.validate();
 
-    final wantsLocal = env.allowsLocalBackend && (_forceLocalBackend || !config.isConfigured);
+    final wantsLocal =
+        env.allowsLocalBackend && (_forceLocalBackend || !config.isConfigured);
     if (wantsLocal) {
       await LocalBackendScope.install();
       BackendGate.markLocal();
-      debugPrint('[GoDépanne] backend local de développement (env: ${env.name})');
+      debugPrint(
+          '[GoDépanne] backend local de développement (env: ${env.name})');
       return BackendBootstrap._(env: env, usingLocal: true);
     }
 
@@ -115,7 +119,8 @@ class GoDepanneRoot extends StatelessWidget {
         Provider(create: (_) => FunctionsClient()),
         Provider(create: (_) => AdminService()),
         Provider(create: (_) => NotificationService()),
-        ChangeNotifierProvider<PendingActionsQueue>.value(value: _pendingActions),
+        ChangeNotifierProvider<PendingActionsQueue>.value(
+            value: _pendingActions),
         ChangeNotifierProvider(
           create: (context) => AuthProvider(
             notifications: context.read<NotificationService>(),

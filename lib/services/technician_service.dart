@@ -25,11 +25,16 @@ class TechnicianService {
 
   Future<TechnicianProfile?> load(String uid) async {
     if (_local) return LocalStore.instance.technician(uid);
-    final row = await _db.from('technicians').select().eq('id', uid).maybeSingle();
+    final row =
+        await _db.from('technicians').select().eq('id', uid).maybeSingle();
     if (row == null) return null;
     var profile = TechnicianProfile.fromRow(Map<String, dynamic>.from(row));
     if (_db.auth.currentUser?.id == uid) {
-      final priv = await _db.from('technician_private').select().eq('id', uid).maybeSingle();
+      final priv = await _db
+          .from('technician_private')
+          .select()
+          .eq('id', uid)
+          .maybeSingle();
       if (priv != null) {
         profile = profile.mergePrivate(Map<String, dynamic>.from(priv));
       }
@@ -43,7 +48,8 @@ class TechnicianService {
       return;
     }
     yield await load(uid);
-    final tech = _db.from('technicians').stream(primaryKey: ['id']).eq('id', uid);
+    final tech =
+        _db.from('technicians').stream(primaryKey: ['id']).eq('id', uid);
     final mine = _db.auth.currentUser?.id == uid;
     if (!mine) {
       yield* tech.map((rows) {
@@ -52,7 +58,8 @@ class TechnicianService {
       });
       return;
     }
-    final priv = _db.from('technician_private').stream(primaryKey: ['id']).eq('id', uid);
+    final priv =
+        _db.from('technician_private').stream(primaryKey: ['id']).eq('id', uid);
     yield* Stream.multi((controller) {
       List<Map<String, dynamic>>? techRows;
       List<Map<String, dynamic>>? privRows;
@@ -62,9 +69,11 @@ class TechnicianService {
           controller.add(null);
           return;
         }
-        var profile = TechnicianProfile.fromRow(Map<String, dynamic>.from(techRows!.first));
+        var profile = TechnicianProfile.fromRow(
+            Map<String, dynamic>.from(techRows!.first));
         if (privRows != null && privRows!.isNotEmpty) {
-          profile = profile.mergePrivate(Map<String, dynamic>.from(privRows!.first));
+          profile =
+              profile.mergePrivate(Map<String, dynamic>.from(privRows!.first));
         }
         controller.add(profile);
       }
@@ -91,37 +100,49 @@ class TechnicianService {
   }
 
   Stream<List<TechnicianProfile>> watchAvailable() {
-    if (_local) return LocalStore.instance.watch(LocalStore.instance.availableTechnicians);
+    if (_local)
+      return LocalStore.instance
+          .watch(LocalStore.instance.availableTechnicians);
     return _db.from('technicians').stream(primaryKey: ['id']).map((rows) {
       return rows
           .where((row) => row['verified'] == true && row['available'] == true)
-          .map((row) => TechnicianProfile.fromRow(Map<String, dynamic>.from(row)))
+          .map((row) =>
+              TechnicianProfile.fromRow(Map<String, dynamic>.from(row)))
           .toList();
     });
   }
 
   Stream<List<TechnicianProfile>> watchPendingValidation() {
-    if (_local) return LocalStore.instance.watch(LocalStore.instance.pendingTechnicians);
+    if (_local)
+      return LocalStore.instance.watch(LocalStore.instance.pendingTechnicians);
     return _db.from('technicians').stream(primaryKey: ['id']).map((rows) {
       return rows
           .where((row) =>
               row['verification_status'] == 'pending' ||
               row['verification_status'] == 'under_review')
-          .map((row) => TechnicianProfile.fromRow(Map<String, dynamic>.from(row)))
+          .map((row) =>
+              TechnicianProfile.fromRow(Map<String, dynamic>.from(row)))
           .toList();
     });
   }
 
   Stream<MonetizationSettings> watchSettings() {
     if (_local) return LocalStore.instance.watch(LocalStore.instance.settings);
-    return _db.from('settings').stream(primaryKey: ['id']).eq('id', 'monetization').map((rows) {
-      if (rows.isEmpty) return const MonetizationSettings();
-      return MonetizationSettings.fromRow(Map<String, dynamic>.from(rows.first));
-    });
+    return _db
+        .from('settings')
+        .stream(primaryKey: ['id'])
+        .eq('id', 'monetization')
+        .map((rows) {
+          if (rows.isEmpty) return const MonetizationSettings();
+          return MonetizationSettings.fromRow(
+              Map<String, dynamic>.from(rows.first));
+        });
   }
 
   Stream<List<KycReviewEntry>> watchKycReviews(String uid) {
-    if (_local) return LocalStore.instance.watch(() => LocalStore.instance.kycReviews(uid));
+    if (_local)
+      return LocalStore.instance
+          .watch(() => LocalStore.instance.kycReviews(uid));
     return _db
         .from('kyc_reviews')
         .stream(primaryKey: ['id'])
@@ -137,14 +158,17 @@ class TechnicianService {
   }
 
   Stream<List<TechnicianEntitlement>> watchEntitlements(String uid) {
-    if (_local) return LocalStore.instance.watch(() => LocalStore.instance.entitlements(uid));
+    if (_local)
+      return LocalStore.instance
+          .watch(() => LocalStore.instance.entitlements(uid));
     return _db
         .from('technician_entitlements')
         .stream(primaryKey: ['id'])
         .eq('technician_id', uid)
         .map((rows) {
           final items = rows
-              .map((r) => TechnicianEntitlement.fromRow(Map<String, dynamic>.from(r)))
+              .map((r) =>
+                  TechnicianEntitlement.fromRow(Map<String, dynamic>.from(r)))
               .toList();
           items.sort((a, b) => (b.createdAt ?? DateTime(2000))
               .compareTo(a.createdAt ?? DateTime(2000)));
@@ -153,14 +177,17 @@ class TechnicianService {
   }
 
   Stream<List<FinancialLedgerEntry>> watchLedger(String uid) {
-    if (_local) return LocalStore.instance.watch(() => LocalStore.instance.ledger(technicianId: uid));
+    if (_local)
+      return LocalStore.instance
+          .watch(() => LocalStore.instance.ledger(technicianId: uid));
     return _db
         .from('financial_ledger')
         .stream(primaryKey: ['id'])
         .eq('technician_id', uid)
         .map((rows) {
           final items = rows
-              .map((r) => FinancialLedgerEntry.fromRow(Map<String, dynamic>.from(r)))
+              .map((r) =>
+                  FinancialLedgerEntry.fromRow(Map<String, dynamic>.from(r)))
               .toList();
           items.sort((a, b) => (b.createdAt ?? DateTime(2000))
               .compareTo(a.createdAt ?? DateTime(2000)));
@@ -170,7 +197,8 @@ class TechnicianService {
 
   Stream<List<MissionDispute>> watchMissionDisputes(String missionId) {
     if (_local) {
-      return LocalStore.instance.watch(() => LocalStore.instance.disputes(missionId: missionId));
+      return LocalStore.instance
+          .watch(() => LocalStore.instance.disputes(missionId: missionId));
     }
     return _db
         .from('mission_disputes')
@@ -187,7 +215,9 @@ class TechnicianService {
       return;
     }
     try {
-      await _db.from('technicians').update({'available': available}).eq('id', uid);
+      await _db
+          .from('technicians')
+          .update({'available': available}).eq('id', uid);
     } on PostgrestException catch (e) {
       throw AppException(e.message);
     }
@@ -229,7 +259,8 @@ class TechnicianService {
     bool technician = false,
   }) async {
     if (_local) {
-      await LocalStore.instance.mergeTechnician(uid, {'name': name, 'city': city});
+      await LocalStore.instance
+          .mergeTechnician(uid, {'name': name, 'city': city});
       return;
     }
     await _db.from('profiles').update({
@@ -286,7 +317,10 @@ class TechnicianService {
   }
 
   Future<void> setPhoto(String uid, String url) {
-    if (_local) return LocalStore.instance.mergeTechnician(uid, {'photoUrl': url});
-    return _db.from('technicians').update({'photo_url': url.isEmpty ? null : url}).eq('id', uid);
+    if (_local)
+      return LocalStore.instance.mergeTechnician(uid, {'photoUrl': url});
+    return _db
+        .from('technicians')
+        .update({'photo_url': url.isEmpty ? null : url}).eq('id', uid);
   }
 }

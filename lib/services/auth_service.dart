@@ -48,10 +48,14 @@ class AuthService {
       return;
     }
     yield await loadProfile(uid);
-    yield* _db.from('profiles').stream(primaryKey: ['id']).eq('id', uid).map((rows) {
-      if (rows.isEmpty) return null;
-      return AppUser.fromRow(Map<String, dynamic>.from(rows.first));
-    });
+    yield* _db
+        .from('profiles')
+        .stream(primaryKey: ['id'])
+        .eq('id', uid)
+        .map((rows) {
+          if (rows.isEmpty) return null;
+          return AppUser.fromRow(Map<String, dynamic>.from(rows.first));
+        });
   }
 
   Future<void> signInEmail(String email, String password) async {
@@ -296,7 +300,9 @@ class AuthService {
 
   Future<void> updatePhoto(String uid, String url) {
     if (_local) return LocalStore.instance.updatePhoto(uid, url);
-    return _db.from('profiles').update({'photo_url': url.isEmpty ? null : url}).eq('id', uid);
+    return _db
+        .from('profiles')
+        .update({'photo_url': url.isEmpty ? null : url}).eq('id', uid);
   }
 
   Future<void> updateLocation(
@@ -323,10 +329,12 @@ class AuthService {
 
   String _authMessage(AuthException e) {
     final text = e.message.toLowerCase();
-    if (text.contains('invalid login') || text.contains('invalid credentials')) {
+    if (text.contains('invalid login') ||
+        text.contains('invalid credentials')) {
       return 'E-mail ou mot de passe incorrect.';
     }
-    if (text.contains('already registered') || text.contains('already been registered')) {
+    if (text.contains('already registered') ||
+        text.contains('already been registered')) {
       return 'Un compte existe déjà avec cet e-mail.';
     }
     if (text.contains('password')) {
@@ -335,7 +343,9 @@ class AuthService {
     if (text.contains('email')) {
       return 'Adresse e-mail invalide.';
     }
-    if (text.contains('phone') || text.contains('sms') || text.contains('otp')) {
+    if (text.contains('phone') ||
+        text.contains('sms') ||
+        text.contains('otp')) {
       return 'La vérification SMS n’est pas encore activée. Créez un compte avec votre e-mail.';
     }
     if (text.contains('rate') || text.contains('too many')) {

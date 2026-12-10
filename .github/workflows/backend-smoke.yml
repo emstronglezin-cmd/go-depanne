@@ -1,0 +1,89 @@
+name: Tests backend (préproduction)
+
+# Tests destructifs mais nettoyés : ils créent et suppriment des lignes réelles.
+# Ils ne doivent JAMAIS toucher la production. Deux garde-fous :
+#   1. la référence de production est refusée explicitement, même fournie à la main ;
+#   2. seuls les secrets STAGING_* sont lus — aucun secret de production n'est
+#      exposé à ce workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      motif:
+        description: "Raison du lancement (journalisée dans le rapport)"
+        required: false
+        default: "vérification manuelle"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-smoke
+  cancel-in-progress: false
+
+env:
+  # Référence du projet Supabase de production : toute exécution qui la
+  # contient est arrêtée avant le premier test.
+  PRODUCTION_REF: ymrrjhxzuvjpgnjebnnm
+
+jobs:
+  smoke:
+    name: Tests backend sur préproduction
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Refuser la production
+        env:
+          STAGING_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+        run: |
+          set -euo pipefail
+          echo "Motif : ${{ inputs.motif }}"
+          if [ -z "${STAGING_SUPABASE_URL:-}" ]; then
+            echo "::error::Secret STAGING_SUPABASE_URL absent : aucun projet de préproduction configuré. Ce workflow ne se rabat jamais sur la production."
+            exit 1
+          fi
+          case "$STAGING_SUPABASE_URL" in
+            *"$PRODUCTION_REF"*)
+              echo "::error::STAGING_SUPABASE_URL pointe sur le projet de PRODUCTION ($PRODUCTION_REF). Exécution refusée."
+              exit 1
+              ;;
+          esac
+          case "$STAGING_SUPABASE_URL" in
+            https://*.supabase.co) ;;
+            *)
+              echo "::error::STAGING_SUPABASE_URL n'est pas une URL Supabase valide."
+              exit 1
+              ;;
+          esac
+          # Seuls les six premiers caractères de la référence sont journalisés.
+          reference="$(printf '%s' "$STAGING_SUPABASE_URL" | sed -E 's#https://([a-z0-9]+)\.supabase\.co#\1#' | cut -c1-6)"
+          echo "Cible : préproduction (référence ${reference}…)"
+
+      - name: Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Tests backend (Deno)
+        env:
+          STAGING_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+          STAGING_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+          STAGING_TEST_EMAIL: ${{ secrets.STAGING_TEST_EMAIL }}
+          STAGING_TEST_PASSWORD: ${{ secrets.STAGING_TEST_PASSWORD }}
+          STAGING_TEST_OTHER_EMAIL: ${{ secrets.STAGING_TEST_OTHER_EMAIL }}
+          STAGING_TEST_OTHER_PASSWORD: ${{ secrets.STAGING_TEST_OTHER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          deno test --allow-net --allow-env --no-check \
+            supabase/tests/staging_backend_test.ts 2>&1 | tee rapport-staging.log
+
+      - name: Rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-staging
+          path: rapport-staging.log
+          if-no-files-found: warn
+          retention-days: 7

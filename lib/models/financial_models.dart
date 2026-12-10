@@ -58,8 +58,10 @@ class FinancialLedgerEntry {
       missionId: (data['mission_id'] ?? data['missionId']) as String?,
       paymentId: (data['payment_id'] ?? data['paymentId']) as String?,
       grossAmount: intOf(data['gross_amount'] ?? data['grossAmount']),
-      commissionRate: doubleOf(data['commission_rate'] ?? data['commissionRate']),
-      commissionDelta: intOf(data['commission_delta'] ?? data['commissionDelta']),
+      commissionRate:
+          doubleOf(data['commission_rate'] ?? data['commissionRate']),
+      commissionDelta:
+          intOf(data['commission_delta'] ?? data['commissionDelta']),
       netAmount: intOf(data['net_amount'] ?? data['netAmount']),
       currency: data['currency'] as String? ?? 'XOF',
       balanceAfter: (data['balance_after'] ?? data['balanceAfter']) == null
@@ -97,9 +99,12 @@ class TechnicianEntitlement {
   final DateTime? createdAt;
 
   bool get isCurrentlyActive =>
-      status == 'active' && expiresAt != null && expiresAt!.isAfter(DateTime.now());
+      status == 'active' &&
+      expiresAt != null &&
+      expiresAt!.isAfter(DateTime.now());
 
-  String get kindLabel => kind == 'subscription' ? 'Pack Premium' : 'Mise en avant';
+  String get kindLabel =>
+      kind == 'subscription' ? 'Pack Premium' : 'Mise en avant';
 
   String get sourceLabel => switch (source) {
         'saspay_web' => 'Espace Web (SasPay)',
@@ -113,7 +118,8 @@ class TechnicianEntitlement {
   factory TechnicianEntitlement.fromRow(Map<String, dynamic> data) {
     return TechnicianEntitlement(
       id: data['id'] as String? ?? '',
-      technicianId: (data['technician_id'] ?? data['technicianId']) as String? ?? '',
+      technicianId:
+          (data['technician_id'] ?? data['technicianId']) as String? ?? '',
       kind: data['kind'] as String? ?? 'boost',
       source: data['source'] as String? ?? 'saspay_web',
       amount: intOf(data['amount']),
@@ -172,7 +178,8 @@ class MissionDispute {
           ? null
           : intOf(data['claimed_amount'] ?? data['claimedAmount']),
       status: data['status'] as String? ?? 'open',
-      resolutionNote: (data['resolution_note'] ?? data['resolutionNote']) as String?,
+      resolutionNote:
+          (data['resolution_note'] ?? data['resolutionNote']) as String?,
       resolvedBy: (data['resolved_by'] ?? data['resolvedBy']) as String?,
       resolvedAt: dateOf(data['resolved_at'] ?? data['resolvedAt']),
       createdAt: dateOf(data['created_at'] ?? data['createdAt']),
@@ -214,7 +221,8 @@ class KycReviewEntry {
   factory KycReviewEntry.fromRow(Map<String, dynamic> data) {
     return KycReviewEntry(
       id: data['id'] as String? ?? '',
-      technicianId: (data['technician_id'] ?? data['technicianId']) as String? ?? '',
+      technicianId:
+          (data['technician_id'] ?? data['technicianId']) as String? ?? '',
       adminId: (data['admin_id'] ?? data['adminId']) as String? ?? '',
       action: data['action'] as String? ?? '',
       note: data['note'] as String?,

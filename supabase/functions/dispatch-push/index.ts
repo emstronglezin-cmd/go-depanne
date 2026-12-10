@@ -21,6 +21,14 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 
 type DeviceToken = {
   token: string;
+  /**
+   * Nature de la valeur stockée : `fid` (Firebase Installation ID, ce
+   * qu'enregistre l'application depuis firebase_messaging 17) ou
+   * `registration_token` (anciennes installations Android/iOS). La colonne
+   * `device_tokens.token_kind` porte cette information ; `null` = ancienne
+   * ligne, traitée comme un jeton d'enregistrement pour continuer à livrer.
+   */
+  token_kind: "fid" | "registration_token" | null;
   platform: "android" | "ios" | null;
   device_model: string | null;
 };
@@ -186,7 +194,7 @@ async function deliver(
 ): Promise<{ sent: number; failed: number; dropped: number; skipped: string | null }> {
   const { data: tokens, error } = await admin
     .from("device_tokens")
-    .select("token,platform,device_model")
+    .select("token,token_kind,platform,device_model")
     .eq("user_id", userId)
     .is("invalid_at", null);
 
@@ -246,8 +254,16 @@ async function sendToDevice(
   if (payload.missionId) data.missionId = payload.missionId;
   if (payload.notificationId) data.notificationId = payload.notificationId;
 
+  // Cible FCM : `fid` pour une installation enregistrée par
+  // firebase_messaging 17+, `token` pour une ancienne installation. Les deux
+  // champs ne sont jamais envoyés ensemble (refus de l'API).
+  const target =
+    device.token_kind === "fid"
+      ? { fid: device.token }
+      : { token: device.token };
+
   const message = {
-    token: device.token,
+    ...target,
     notification: { title: payload.title, body: payload.body },
     data,
     android: {

@@ -114,6 +114,7 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		A1B2C3D40000000000000001 /* RunnerDebug.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = RunnerDebug.entitlements; path = Runner/RunnerDebug.entitlements; sourceTree = "<group>"; };
 		97C146F01CF9000F007C117D /* Runner */ = {
 			isa = PBXGroup;
 			children = (
@@ -127,6 +128,7 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
+				A1B2C3D40000000000000001 /* RunnerDebug.entitlements */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -571,7 +573,7 @@
 					"@executable_path/Frameworks",
 				);
 				CODE_SIGN_STYLE = Automatic;
-				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
+				CODE_SIGN_ENTITLEMENTS = Runner/RunnerDebug.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = com.godepanne.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";

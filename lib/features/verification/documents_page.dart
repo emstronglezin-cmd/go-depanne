@@ -51,7 +51,9 @@ class _DocumentsPageState extends State<DocumentsPage> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text(side == 'front' ? 'Enregistrer le recto ?' : 'Enregistrer le verso ?'),
+          title: Text(side == 'front'
+              ? 'Enregistrer le recto ?'
+              : 'Enregistrer le verso ?'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -67,14 +69,19 @@ class _DocumentsPageState extends State<DocumentsPage> {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirmer')),
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Annuler')),
+            TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Confirmer')),
           ],
         ),
       );
       if (confirmed != true) return;
 
-      final previousPath = side == 'front' ? tech.idDocumentFrontPath : tech.idDocumentBackPath;
+      final previousPath =
+          side == 'front' ? tech.idDocumentFrontPath : tech.idDocumentBackPath;
       final uploaded = await storage.uploadKycSide(
         uid: tech.id,
         side: side,
@@ -137,11 +144,17 @@ class _DocumentsPageState extends State<DocumentsPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(side == 'front' ? 'Supprimer le recto ?' : 'Supprimer le verso ?'),
-        content: const Text('Vous devrez envoyer une nouvelle photo pour ce côté.'),
+        title: Text(
+            side == 'front' ? 'Supprimer le recto ?' : 'Supprimer le verso ?'),
+        content:
+            const Text('Vous devrez envoyer une nouvelle photo pour ce côté.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Non')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Supprimer')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Non')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Supprimer')),
         ],
       ),
     );
@@ -153,7 +166,8 @@ class _DocumentsPageState extends State<DocumentsPage> {
     final functions = context.read<FunctionsClient>();
     final storage = context.read<StorageService>();
     try {
-      final path = side == 'front' ? tech.idDocumentFrontPath : tech.idDocumentBackPath;
+      final path =
+          side == 'front' ? tech.idDocumentFrontPath : tech.idDocumentBackPath;
       await functions.call('clearKycSide', {'side': side});
       if (path != null) await storage.deleteKycObject(path);
       if (mounted) showNotice(context, 'Pièce retirée.');
@@ -205,7 +219,8 @@ class _DocumentsPageState extends State<DocumentsPage> {
       body: StreamBuilder<TechnicianProfile?>(
         stream: techService.watch(uid),
         builder: (context, snap) {
-          if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+          if (snap.connectionState == ConnectionState.waiting &&
+              !snap.hasData) {
             return const LoadingCenter();
           }
           final tech = snap.data;
@@ -219,19 +234,25 @@ class _DocumentsPageState extends State<DocumentsPage> {
             _docType = tech.kycDocumentType;
             _docTypeInitialized = true;
           }
-          final locked = tech.isKycLocked || tech.verificationStatus == 'pending';
+          final locked =
+              tech.isKycLocked || tech.verificationStatus == 'pending';
           final status = tech.verificationStatus;
           final subtitle = switch (status) {
-            'approved' => 'Votre identité est validée. Vous pouvez passer disponible et recevoir des missions.',
-            'under_review' => 'Un administrateur analyse actuellement vos documents recto et verso.',
-            'pending' => 'Dossier complet transmis. En attente d’ouverture par l’administration.',
-            'rejected' => tech.rejectionNote ?? 'Dossier refusé. Remplacez les photos et soumettez à nouveau.',
-            'resubmission_required' =>
-              tech.rejectionNote ?? 'Merci de renvoyer des photos plus lisibles (recto et verso).',
+            'approved' =>
+              'Votre identité est validée. Vous pouvez passer disponible et recevoir des missions.',
+            'under_review' =>
+              'Un administrateur analyse actuellement vos documents recto et verso.',
+            'pending' =>
+              'Dossier complet transmis. En attente d’ouverture par l’administration.',
+            'rejected' => tech.rejectionNote ??
+                'Dossier refusé. Remplacez les photos et soumettez à nouveau.',
+            'resubmission_required' => tech.rejectionNote ??
+                'Merci de renvoyer des photos plus lisibles (recto et verso).',
             'incomplete' => !tech.hasBothSides
                 ? 'Il manque un côté de votre pièce. Téléversez le recto et le verso puis soumettez.'
                 : 'Les deux côtés sont prêts. Cliquez sur « Soumettre mon dossier » pour l’envoyer.',
-            _ => 'Téléversez le recto et le verso de votre pièce d’identité officielle puis soumettez votre dossier.',
+            _ =>
+              'Téléversez le recto et le verso de votre pièce d’identité officielle puis soumettez votre dossier.',
           };
 
           return ListView(
@@ -243,11 +264,16 @@ class _DocumentsPageState extends State<DocumentsPage> {
                   children: [
                     Row(
                       children: [
-                        StatusPill(label: kycStatusLabel(status), tone: kycStatusTone(status)),
+                        StatusPill(
+                            label: kycStatusLabel(status),
+                            tone: kycStatusTone(status)),
                         const Spacer(),
                         Text(
                           kycDocumentTypeLabel(tech.kycDocumentType),
-                          style: const TextStyle(color: AppColors.muted, fontSize: 12, fontWeight: FontWeight.w600),
+                          style: const TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600),
                         ),
                       ],
                     ),
@@ -257,7 +283,8 @@ class _DocumentsPageState extends State<DocumentsPage> {
                       const SizedBox(height: 6),
                       Text(
                         'Soumis : ${formatWhen(tech.kycSubmittedAt)}',
-                        style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                        style: const TextStyle(
+                            color: AppColors.muted, fontSize: 12),
                       ),
                     ],
                   ],
@@ -265,8 +292,11 @@ class _DocumentsPageState extends State<DocumentsPage> {
               ),
               const SizedBox(height: 14),
               DropdownButtonFormField<String>(
-                initialValue: kycDocumentTypes.any((e) => e.$1 == _docType) ? _docType : 'cnib',
-                decoration: const InputDecoration(labelText: 'Type de pièce officielle'),
+                initialValue: kycDocumentTypes.any((e) => e.$1 == _docType)
+                    ? _docType
+                    : 'cnib',
+                decoration: const InputDecoration(
+                    labelText: 'Type de pièce officielle'),
                 items: [
                   for (final item in kycDocumentTypes)
                     DropdownMenuItem(value: item.$1, child: Text(item.$2)),
@@ -282,18 +312,22 @@ class _DocumentsPageState extends State<DocumentsPage> {
                 title: '1. Recto (face avant)',
                 subtitle: 'Photo complète montrant votre nom et votre photo.',
                 path: tech.idDocumentFrontPath ?? tech.idDocumentPath,
-                legacyOnly: tech.idDocumentFrontPath == null && tech.idDocumentPath != null,
+                legacyOnly: tech.idDocumentFrontPath == null &&
+                    tech.idDocumentPath != null,
                 mime: tech.kycFrontMime,
                 sizeBytes: tech.kycFrontSize,
                 busy: _busy && _busySide == 'front',
                 locked: locked,
                 onPick: () => _chooseSource(tech, 'front'),
-                onClear: tech.idDocumentFrontPath == null ? null : () => _clearSide(tech, 'front'),
+                onClear: tech.idDocumentFrontPath == null
+                    ? null
+                    : () => _clearSide(tech, 'front'),
               ),
               const SizedBox(height: 12),
               _KycSideCard(
                 title: '2. Verso (face arrière)',
-                subtitle: 'Face arrière de la même pièce (code-barres / mentions).',
+                subtitle:
+                    'Face arrière de la même pièce (code-barres / mentions).',
                 path: tech.idDocumentBackPath,
                 legacyOnly: false,
                 mime: tech.kycBackMime,
@@ -301,22 +335,29 @@ class _DocumentsPageState extends State<DocumentsPage> {
                 busy: _busy && _busySide == 'back',
                 locked: locked,
                 onPick: () => _chooseSource(tech, 'back'),
-                onClear: tech.idDocumentBackPath == null ? null : () => _clearSide(tech, 'back'),
+                onClear: tech.idDocumentBackPath == null
+                    ? null
+                    : () => _clearSide(tech, 'back'),
               ),
               const SizedBox(height: 18),
-              if (tech.canSubmitKyc || (!tech.isKycLocked && status != 'pending'))
+              if (tech.canSubmitKyc ||
+                  (!tech.isKycLocked && status != 'pending'))
                 PrimaryButton(
-                  label: status == 'rejected' || status == 'resubmission_required'
-                      ? 'Resoumettre mon dossier complet'
-                      : 'Soumettre mon dossier pour vérification',
+                  label:
+                      status == 'rejected' || status == 'resubmission_required'
+                          ? 'Resoumettre mon dossier complet'
+                          : 'Soumettre mon dossier pour vérification',
                   icon: Icons.verified_user_outlined,
                   loading: _busy && _busySide == null,
-                  onPressed: (!tech.hasBothSides || _busy || locked) ? null : () => _submitDossier(tech),
+                  onPressed: (!tech.hasBothSides || _busy || locked)
+                      ? null
+                      : () => _submitDossier(tech),
                 ),
               const SizedBox(height: 12),
               const Text(
                 'Sécurité : vos pièces sont stockées dans un coffre privé et ne sont visibles que par vous et l’administrateur en charge du contrôle.',
-                style: TextStyle(color: AppColors.muted, fontSize: 13, height: 1.4),
+                style: TextStyle(
+                    color: AppColors.muted, fontSize: 13, height: 1.4),
               ),
               const SizedBox(height: 18),
               StreamBuilder<List<KycReviewEntry>>(
@@ -329,7 +370,8 @@ class _DocumentsPageState extends State<DocumentsPage> {
                     children: [
                       const Text(
                         'Historique du dossier',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 8),
                       for (final r in reviews)
@@ -344,18 +386,22 @@ class _DocumentsPageState extends State<DocumentsPage> {
                                     Expanded(
                                       child: Text(
                                         r.actionLabel,
-                                        style: const TextStyle(fontWeight: FontWeight.w700),
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w700),
                                       ),
                                     ),
                                     Text(
                                       formatWhen(r.createdAt),
-                                      style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                                      style: const TextStyle(
+                                          color: AppColors.muted, fontSize: 12),
                                     ),
                                   ],
                                 ),
                                 if ((r.note ?? '').isNotEmpty) ...[
                                   const SizedBox(height: 4),
-                                  Text(r.note!, style: const TextStyle(color: AppColors.muted)),
+                                  Text(r.note!,
+                                      style: const TextStyle(
+                                          color: AppColors.muted)),
                                 ],
                               ],
                             ),
@@ -408,16 +454,21 @@ class _KycSideCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                child: Text(title,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 16)),
               ),
               StatusPill(
-                label: hasFile ? (legacyOnly ? 'Ancienne pièce' : 'Reçu') : 'Manquant',
+                label: hasFile
+                    ? (legacyOnly ? 'Ancienne pièce' : 'Reçu')
+                    : 'Manquant',
                 tone: hasFile ? (legacyOnly ? 'warn' : 'good') : 'bad',
               ),
             ],
           ),
           const SizedBox(height: 4),
-          Text(subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+          Text(subtitle,
+              style: const TextStyle(color: AppColors.muted, fontSize: 13)),
           if (hasFile) ...[
             const SizedBox(height: 10),
             FutureBuilder<String>(
@@ -479,7 +530,8 @@ class _KycSideCard extends StatelessWidget {
                   IconButton(
                     onPressed: busy ? null : onClear,
                     tooltip: 'Supprimer ce côté',
-                    icon: const Icon(Icons.delete_outline, color: AppColors.danger),
+                    icon: const Icon(Icons.delete_outline,
+                        color: AppColors.danger),
                   ),
                 ],
               ],

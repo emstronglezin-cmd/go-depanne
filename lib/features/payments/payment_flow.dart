@@ -49,7 +49,8 @@ class _PaymentPageState extends State<PaymentPage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _idempotencyKey = 'mob_${DateTime.now().millisecondsSinceEpoch}_${widget.kind}';
+    _idempotencyKey =
+        'mob_${DateTime.now().millisecondsSinceEpoch}_${widget.kind}';
     final phone = context.read<AuthProvider>().user?.phone;
     if (phone != null) _phone.text = phone.replaceFirst('+226', '');
     if (widget.initialAmount != null && widget.initialAmount! > 0) {
@@ -85,7 +86,8 @@ class _PaymentPageState extends State<PaymentPage> with WidgetsBindingObserver {
             .whereType<Map>()
             .map((item) => Map<String, dynamic>.from(item))
             .toList();
-        _network = _networks.isEmpty ? null : _networks.first['code'] as String?;
+        _network =
+            _networks.isEmpty ? null : _networks.first['code'] as String?;
       });
     } catch (e) {
       if (mounted) setState(() => _hint = '$e');
@@ -100,20 +102,25 @@ class _PaymentPageState extends State<PaymentPage> with WidgetsBindingObserver {
 
   Future<void> _pay({int? maxSettlementAmount}) async {
     if (_channel == 'softpay' && !isBfPhone(_phone.text)) {
-      showNotice(context, 'Indiquez un numéro Mobile Money burkinabè valide.', error: true);
+      showNotice(context, 'Indiquez un numéro Mobile Money burkinabè valide.',
+          error: true);
       return;
     }
     final kind = _normalizedKind();
     int? settlementAmount;
     if (kind == 'commission_settlement') {
-      final parsed = int.tryParse(_customAmount.text.replaceAll(RegExp(r'\D'), ''));
+      final parsed =
+          int.tryParse(_customAmount.text.replaceAll(RegExp(r'\D'), ''));
       final fallback = maxSettlementAmount ?? 0;
       settlementAmount = parsed ?? fallback;
       if (settlementAmount < AppConfig.minPayment) {
-        showNotice(context, 'Montant minimum : ${formatFcfa(AppConfig.minPayment)}.', error: true);
+        showNotice(
+            context, 'Montant minimum : ${formatFcfa(AppConfig.minPayment)}.',
+            error: true);
         return;
       }
-      if (maxSettlementAmount != null && settlementAmount > maxSettlementAmount) {
+      if (maxSettlementAmount != null &&
+          settlementAmount > maxSettlementAmount) {
         settlementAmount = maxSettlementAmount;
       }
     }
@@ -127,7 +134,8 @@ class _PaymentPageState extends State<PaymentPage> with WidgetsBindingObserver {
         if (widget.missionId != null) 'missionId': widget.missionId,
         if (settlementAmount != null) 'amount': settlementAmount,
         if (_network != null) 'network': _network,
-        if (_phone.text.trim().isNotEmpty) 'phone': normalizeBfPhone(_phone.text),
+        if (_phone.text.trim().isNotEmpty)
+          'phone': normalizeBfPhone(_phone.text),
         if (_otp.text.trim().isNotEmpty) 'otp': _otp.text.trim(),
         'idempotencyKey': _idempotencyKey,
         'source': 'mobile',
@@ -162,16 +170,19 @@ class _PaymentPageState extends State<PaymentPage> with WidgetsBindingObserver {
     }
     setState(() => _loading = true);
     try {
-      final res = await context.read<FunctionsClient>().call('confirmPaymentOtp', {
+      final res =
+          await context.read<FunctionsClient>().call('confirmPaymentOtp', {
         'paymentId': id,
         'otp': _otp.text.trim(),
       });
       if (!mounted) return;
-      if (res['paid'] == true || (res['status'] as String? ?? '').toUpperCase() == 'SUCCESS') {
+      if (res['paid'] == true ||
+          (res['status'] as String? ?? '').toUpperCase() == 'SUCCESS') {
         showNotice(context, 'Paiement confirmé par le serveur.');
         Navigator.pop(context);
       } else {
-        showNotice(context, 'OTP envoyé. Vérifiez le statut dans quelques instants.');
+        showNotice(
+            context, 'OTP envoyé. Vérifiez le statut dans quelques instants.');
       }
     } catch (e) {
       if (mounted) showNotice(context, '$e', error: true);
@@ -183,7 +194,8 @@ class _PaymentPageState extends State<PaymentPage> with WidgetsBindingObserver {
   Future<void> _verify({bool silent = false}) async {
     final id = _paymentId;
     if (id == null) {
-      if (!silent) showNotice(context, 'Lancez d’abord un paiement.', error: true);
+      if (!silent)
+        showNotice(context, 'Lancez d’abord un paiement.', error: true);
       return;
     }
     setState(() => _loading = true);
@@ -196,7 +208,8 @@ class _PaymentPageState extends State<PaymentPage> with WidgetsBindingObserver {
         showNotice(context, 'Paiement confirmé par le serveur.');
         Navigator.pop(context);
       } else if (!silent) {
-        showNotice(context, 'Pas encore confirmé${status.isEmpty ? '' : ' ($status)'}.');
+        showNotice(context,
+            'Pas encore confirmé${status.isEmpty ? '' : ' ($status)'}.');
       }
     } catch (e) {
       if (mounted && !silent) showNotice(context, '$e', error: true);
@@ -215,8 +228,12 @@ class _PaymentPageState extends State<PaymentPage> with WidgetsBindingObserver {
           'Cette action enregistre un règlement en espèces sur place. La commission due sera ajoutée au compte du dépanneur.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Non')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirmer')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Non')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Confirmer')),
         ],
       ),
     );
@@ -245,8 +262,8 @@ class _PaymentPageState extends State<PaymentPage> with WidgetsBindingObserver {
     final selected = _networks
         .cast<Map<String, dynamic>?>()
         .where((item) => item?['code'] == _network);
-    final otpRequired =
-        _requiresOtp || (selected.isNotEmpty && selected.first?['otpRequired'] == true);
+    final otpRequired = _requiresOtp ||
+        (selected.isNotEmpty && selected.first?['otpRequired'] == true);
 
     final title = switch (kind) {
       'commission_settlement' => 'Régler la commission',
@@ -299,12 +316,16 @@ class _PaymentPageState extends State<PaymentPage> with WidgetsBindingObserver {
                       const SizedBox(height: 12),
                       if (displayAmount > 0) ...[
                         Text(
-                          isCommission ? 'Solde de commission due' : 'Montant à régler',
+                          isCommission
+                              ? 'Solde de commission due'
+                              : 'Montant à régler',
                           style: const TextStyle(color: AppColors.muted),
                         ),
                         PriceLabel(displayAmount, size: 30),
                       ],
-                      if (isCommission && settings.allowPartialCommissionSettlement && due > AppConfig.minPayment) ...[
+                      if (isCommission &&
+                          settings.allowPartialCommissionSettlement &&
+                          due > AppConfig.minPayment) ...[
                         const SizedBox(height: 12),
                         TextField(
                           controller: _customAmount,
@@ -314,7 +335,8 @@ class _PaymentPageState extends State<PaymentPage> with WidgetsBindingObserver {
                             helperText:
                                 'Minimum ${formatFcfa(AppConfig.minPayment)} · Maximum ${formatFcfa(due)}',
                             suffixIcon: TextButton(
-                              onPressed: () => setState(() => _customAmount.text = '$due'),
+                              onPressed: () =>
+                                  setState(() => _customAmount.text = '$due'),
                               child: const Text('Tout'),
                             ),
                           ),
@@ -323,32 +345,40 @@ class _PaymentPageState extends State<PaymentPage> with WidgetsBindingObserver {
                       const SizedBox(height: 12),
                       SegmentedButton<String>(
                         segments: const [
-                          ButtonSegment(value: 'checkout', label: Text('Page SasPay')),
-                          ButtonSegment(value: 'softpay', label: Text('Mobile Money direct')),
+                          ButtonSegment(
+                              value: 'checkout', label: Text('Page SasPay')),
+                          ButtonSegment(
+                              value: 'softpay',
+                              label: Text('Mobile Money direct')),
                         ],
                         selected: {_channel},
-                        onSelectionChanged: (value) => setState(() => _channel = value.first),
+                        onSelectionChanged: (value) =>
+                            setState(() => _channel = value.first),
                       ),
                       const SizedBox(height: 12),
                       if (_channel == 'softpay') ...[
                         if (_networks.isEmpty)
                           const Text(
                             'Réseaux Mobile Money indisponibles pour le moment.',
-                            style: TextStyle(color: AppColors.muted, height: 1.35),
+                            style:
+                                TextStyle(color: AppColors.muted, height: 1.35),
                           )
                         else
                           DropdownButtonFormField<String>(
                             initialValue: _network,
-                            decoration: const InputDecoration(labelText: 'Réseau Mobile Money'),
+                            decoration: const InputDecoration(
+                                labelText: 'Réseau Mobile Money'),
                             items: [
                               for (final network in _networks)
                                 if (network['code'] is String)
                                   DropdownMenuItem(
                                     value: network['code'] as String,
-                                    child: Text(network['name'] as String? ?? network['code'] as String),
+                                    child: Text(network['name'] as String? ??
+                                        network['code'] as String),
                                   ),
                             ],
-                            onChanged: (value) => setState(() => _network = value),
+                            onChanged: (value) =>
+                                setState(() => _network = value),
                           ),
                         const SizedBox(height: 12),
                       ],
@@ -368,7 +398,9 @@ class _PaymentPageState extends State<PaymentPage> with WidgetsBindingObserver {
                           controller: _otp,
                           decoration: InputDecoration(
                             labelText: 'Code OTP USSD',
-                            helperText: selected.isEmpty ? null : selected.first?['otpInstructions'] as String?,
+                            helperText: selected.isEmpty
+                                ? null
+                                : selected.first?['otpInstructions'] as String?,
                           ),
                         ),
                         if (_paymentId != null) ...[
@@ -383,15 +415,20 @@ class _PaymentPageState extends State<PaymentPage> with WidgetsBindingObserver {
                       ],
                       if ((_hint ?? '').isNotEmpty) ...[
                         const SizedBox(height: 12),
-                        SoftCard(child: Text(_hint!, style: const TextStyle(height: 1.4))),
+                        SoftCard(
+                            child: Text(_hint!,
+                                style: const TextStyle(height: 1.4))),
                       ],
                       const SizedBox(height: 16),
                       PrimaryButton(
-                        label: _channel == 'checkout' ? 'Ouvrir SasPay' : 'Lancer le paiement',
+                        label: _channel == 'checkout'
+                            ? 'Ouvrir SasPay'
+                            : 'Lancer le paiement',
                         loading: _loading,
                         onPressed: (isCommission && due < AppConfig.minPayment)
                             ? null
-                            : () => _pay(maxSettlementAmount: isCommission ? due : null),
+                            : () => _pay(
+                                maxSettlementAmount: isCommission ? due : null),
                       ),
                       const SizedBox(height: 8),
                       PrimaryButton(

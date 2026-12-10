@@ -29,7 +29,8 @@ class ProfilePage extends StatelessWidget {
           NightHeader(
             title: user.name,
             subtitle: '${_roleLabel(user.role)} · ${user.city}',
-            trailing: PersonAvatar(url: user.photoUrl, name: user.name, radius: 28),
+            trailing:
+                PersonAvatar(url: user.photoUrl, name: user.name, radius: 28),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
@@ -40,7 +41,8 @@ class ProfilePage extends StatelessWidget {
                   label: 'Modifier le profil',
                   onTap: () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => EditProfilePage(user: user)),
+                    MaterialPageRoute(
+                        builder: (_) => EditProfilePage(user: user)),
                   ),
                 ),
                 _Action(
@@ -132,8 +134,12 @@ class ProfilePage extends StatelessWidget {
         builder: (context) => AlertDialog(
           title: const Text('Retirer la photo ?'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Non')),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Retirer')),
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Non')),
+            TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Retirer')),
           ],
         ),
       );
@@ -165,8 +171,12 @@ class ProfilePage extends StatelessWidget {
             child: Image.memory(bytes, height: 220, fit: BoxFit.cover),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirmer')),
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Annuler')),
+            TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Confirmer')),
           ],
         ),
       );
@@ -194,8 +204,12 @@ class ProfilePage extends StatelessWidget {
           'Cette action supprime définitivement votre profil, vos pièces d’identité et vos accès.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Supprimer')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Annuler')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Supprimer')),
         ],
       ),
     );
@@ -232,7 +246,9 @@ class _Action extends StatelessWidget {
           children: [
             Icon(icon, color: AppColors.emeraldDeep),
             const SizedBox(width: 12),
-            Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700))),
+            Expanded(
+                child: Text(label,
+                    style: const TextStyle(fontWeight: FontWeight.w700))),
             const Icon(Icons.chevron_right, color: AppColors.muted),
           ],
         ),
@@ -251,14 +267,16 @@ class EditProfilePage extends StatefulWidget {
 }
 
 class _EditProfilePageState extends State<EditProfilePage> {
-  late final TextEditingController _name = TextEditingController(text: widget.user.name);
+  late final TextEditingController _name =
+      TextEditingController(text: widget.user.name);
   late final TextEditingController _phone =
       TextEditingController(text: _digits(widget.user.phone));
   final _bio = TextEditingController();
   final _payoutPhone = TextEditingController();
   String _payoutNetwork = 'ORANGE_BF';
-  late String _city =
-      burkinaCities.contains(widget.user.city) ? widget.user.city : burkinaCities.first;
+  late String _city = burkinaCities.contains(widget.user.city)
+      ? widget.user.city
+      : burkinaCities.first;
   final Set<String> _services = {'electricite'};
   int _price = 5000;
   bool _ready = false;
@@ -291,7 +309,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
       _price = tech.indicativePrice;
       if (burkinaCities.contains(tech.city)) _city = tech.city;
       _payoutPhone.text = _digits(tech.payoutPhone);
-      if ((tech.payoutNetwork ?? '').isNotEmpty) _payoutNetwork = tech.payoutNetwork!;
+      if ((tech.payoutNetwork ?? '').isNotEmpty)
+        _payoutNetwork = tech.payoutNetwork!;
     }
     setState(() => _ready = true);
   }
@@ -313,7 +332,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
     if (widget.user.isTechnician &&
         _payoutPhone.text.trim().isNotEmpty &&
         !isBfPhone(_payoutPhone.text)) {
-      showNotice(context, 'Numéro Mobile Money d’encaissement invalide.', error: true);
+      showNotice(context, 'Numéro Mobile Money d’encaissement invalide.',
+          error: true);
       return;
     }
     setState(() => _loading = true);
@@ -360,19 +380,23 @@ class _EditProfilePageState extends State<EditProfilePage> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
               children: [
-                TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nom')),
+                TextField(
+                    controller: _name,
+                    decoration: const InputDecoration(labelText: 'Nom')),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _phone,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'Téléphone', prefixText: '+226 '),
+                  decoration: const InputDecoration(
+                      labelText: 'Téléphone', prefixText: '+226 '),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: _city,
                   decoration: const InputDecoration(labelText: 'Ville'),
                   items: [
-                    for (final city in burkinaCities) DropdownMenuItem(value: city, child: Text(city))
+                    for (final city in burkinaCities)
+                      DropdownMenuItem(value: city, child: Text(city))
                   ],
                   onChanged: (value) {
                     if (value != null) setState(() => _city = value);
@@ -404,16 +428,21 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   TextField(
                     controller: _bio,
                     maxLines: 3,
-                    decoration: const InputDecoration(labelText: 'Présentation'),
+                    decoration:
+                        const InputDecoration(labelText: 'Présentation'),
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     initialValue: _payoutNetwork,
-                    decoration: const InputDecoration(labelText: 'Réseau d’encaissement'),
+                    decoration: const InputDecoration(
+                        labelText: 'Réseau d’encaissement'),
                     items: const [
-                      DropdownMenuItem(value: 'ORANGE_BF', child: Text('Orange Money BF')),
-                      DropdownMenuItem(value: 'MOOV_BF', child: Text('Moov Money BF')),
-                      DropdownMenuItem(value: 'TELECEL_BF', child: Text('Telecel Money BF')),
+                      DropdownMenuItem(
+                          value: 'ORANGE_BF', child: Text('Orange Money BF')),
+                      DropdownMenuItem(
+                          value: 'MOOV_BF', child: Text('Moov Money BF')),
+                      DropdownMenuItem(
+                          value: 'TELECEL_BF', child: Text('Telecel Money BF')),
                     ],
                     onChanged: (value) {
                       if (value != null) setState(() => _payoutNetwork = value);
@@ -435,11 +464,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     min: 1000,
                     max: 50000,
                     divisions: 49,
-                    onChanged: (value) => setState(() => _price = value.round()),
+                    onChanged: (value) =>
+                        setState(() => _price = value.round()),
                   ),
                 ],
                 const SizedBox(height: 12),
-                PrimaryButton(label: 'Enregistrer', loading: _loading, onPressed: _save),
+                PrimaryButton(
+                    label: 'Enregistrer', loading: _loading, onPressed: _save),
               ],
             ),
     );

@@ -78,7 +78,8 @@ class StorageService {
   }
 
   /// Vrai si les fichiers doivent réellement partir vers Supabase Storage.
-  bool get _remote => LocalBackendScope.isInstalled == false && BackendGate.serverReady;
+  bool get _remote =>
+      LocalBackendScope.isInstalled == false && BackendGate.serverReady;
 
   Future<XFile?> pickImage({bool camera = false}) async {
     try {
@@ -100,7 +101,8 @@ class StorageService {
   Future<String> uploadAvatar(String uid, XFile file) async {
     if (!_remote) {
       if (LocalBackendScope.isInstalled) return file.path;
-      throw AppException('Serveur indisponible : la photo ne peut pas être envoyée.');
+      throw AppException(
+          'Serveur indisponible : la photo ne peut pas être envoyée.');
     }
     final path = '$uid/avatar.jpg';
     await _put('avatars', path, file);
@@ -123,7 +125,8 @@ class StorageService {
     }
     if (!_remote) {
       if (LocalBackendScope.isInstalled) return file.path;
-      throw AppException('Serveur indisponible : la photo de panne ne peut pas être envoyée.');
+      throw AppException(
+          'Serveur indisponible : la photo de panne ne peut pas être envoyée.');
     }
     final bytes = await _readCleanImage(file);
     final detected = _detectImageFormat(bytes, file.name);
@@ -202,7 +205,9 @@ class StorageService {
   /// Les buckets `issues` et `kyc` sont privés : c'est le seul moyen d'affichage.
   /// Un chemin local (mode développement) est renvoyé tel quel.
   Future<String> downloadUrl(String path, {int ttlSeconds = 10 * 60}) async {
-    if (path.startsWith('/') || path.startsWith('file:') || path.startsWith('http')) {
+    if (path.startsWith('/') ||
+        path.startsWith('file:') ||
+        path.startsWith('http')) {
       return path;
     }
     if (!_remote) return path;
@@ -218,7 +223,8 @@ class StorageService {
 
   /// Lit l'image, vérifie taille/MIME et **supprime les métadonnées EXIF**
   /// (GPS, marque, numéro de série) avant tout envoi.
-  Future<Uint8List> _readCleanImage(XFile file, {int maxBytes = UploadPolicy.maxBytes}) async {
+  Future<Uint8List> _readCleanImage(XFile file,
+      {int maxBytes = UploadPolicy.maxBytes}) async {
     final raw = await file.readAsBytes();
     if (raw.length < 32) {
       throw AppException('Cette image est vide ou illisible.');
@@ -229,11 +235,13 @@ class StorageService {
       );
     }
     if (UploadPolicy.isRejectedName(file.name)) {
-      throw AppException('Ce type de fichier n’est pas accepté. Utilisez une photo JPG ou PNG.');
+      throw AppException(
+          'Ce type de fichier n’est pas accepté. Utilisez une photo JPG ou PNG.');
     }
     final detected = _detectImageFormat(raw, file.name);
     if (detected == null) {
-      throw AppException('Le fichier n’est pas une image valide (JPG, PNG ou WebP).');
+      throw AppException(
+          'Le fichier n’est pas une image valide (JPG, PNG ou WebP).');
     }
     if (!UploadPolicy.allowedMime.contains(detected.$1)) {
       throw AppException('Format non accepté. Utilisez JPG, PNG ou WebP.');
@@ -253,7 +261,8 @@ class StorageService {
       await _db.storage.from(bucket).uploadBinary(
             path,
             bytes,
-            fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+            fileOptions:
+                const FileOptions(contentType: 'image/jpeg', upsert: true),
           );
     } on StorageException catch (e) {
       throw AppException(e.message);
@@ -288,7 +297,9 @@ class StorageService {
     }
     // Signature texte : HTML/SVG/XML déguisés.
     final head = String.fromCharCodes(bytes.take(64)).toLowerCase();
-    if (head.contains('<svg') || head.contains('<html') || head.contains('<?xml')) {
+    if (head.contains('<svg') ||
+        head.contains('<html') ||
+        head.contains('<?xml')) {
       return null;
     }
     return null;
@@ -354,7 +365,10 @@ abstract final class ExifStripper {
     var i = signatureLength;
     const dropped = {'tEXt', 'iTXt', 'zTXt', 'eXIf', 'tIME'};
     while (i + 8 <= bytes.length) {
-      final length = (bytes[i] << 24) | (bytes[i + 1] << 16) | (bytes[i + 2] << 8) | bytes[i + 3];
+      final length = (bytes[i] << 24) |
+          (bytes[i + 1] << 16) |
+          (bytes[i + 2] << 8) |
+          bytes[i + 3];
       final type = String.fromCharCodes(bytes.sublist(i + 4, i + 8));
       final end = i + 12 + length;
       if (end > bytes.length) {

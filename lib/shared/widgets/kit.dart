@@ -38,7 +38,8 @@ class PrimaryButton extends StatelessWidget {
         ? const SizedBox(
             width: 18,
             height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+            child:
+                CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
           )
         : Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -61,7 +62,8 @@ class PrimaryButton extends StatelessWidget {
       foregroundColor: secondary ? AppColors.ink : Colors.white,
       side: secondary ? const BorderSide(color: AppColors.line) : null,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      textStyle: const TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.w700, fontSize: 15),
+      textStyle: const TextStyle(
+          fontFamily: 'Outfit', fontWeight: FontWeight.w700, fontSize: 15),
     );
     return FilledButton(
       style: style,
@@ -72,7 +74,11 @@ class PrimaryButton extends StatelessWidget {
 }
 
 class SoftCard extends StatelessWidget {
-  const SoftCard({super.key, required this.child, this.onTap, this.padding = const EdgeInsets.all(16)});
+  const SoftCard(
+      {super.key,
+      required this.child,
+      this.onTap,
+      this.padding = const EdgeInsets.all(16)});
 
   final Widget child;
   final VoidCallback? onTap;
@@ -130,9 +136,16 @@ class NightHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700, height: 1.1)),
+                Text(title,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w700,
+                        height: 1.1)),
                 const SizedBox(height: 6),
-                Text(subtitle, style: const TextStyle(color: Color(0xFFC9D4E0), height: 1.35)),
+                Text(subtitle,
+                    style: const TextStyle(
+                        color: Color(0xFFC9D4E0), height: 1.35)),
               ],
             ),
           ),
@@ -164,13 +177,19 @@ class StatusPill extends StatelessWidget {
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 12)),
+      child: Text(label,
+          style: TextStyle(
+              color: color, fontWeight: FontWeight.w700, fontSize: 12)),
     );
   }
 }
 
 class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, required this.title, required this.body, this.icon = Icons.inbox_outlined});
+  const EmptyState(
+      {super.key,
+      required this.title,
+      required this.body,
+      this.icon = Icons.inbox_outlined});
 
   final String title;
   final String body;
@@ -185,9 +204,14 @@ class EmptyState extends StatelessWidget {
         children: [
           Icon(icon, size: 36, color: AppColors.emeraldDeep),
           const SizedBox(height: 12),
-          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          Text(title,
+              textAlign: TextAlign.center,
+              style:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
-          Text(body, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, height: 1.4)),
+          Text(body,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.muted, height: 1.4)),
         ],
       ),
     );
@@ -195,7 +219,8 @@ class EmptyState extends StatelessWidget {
 }
 
 class PersonAvatar extends StatelessWidget {
-  const PersonAvatar({super.key, this.url, required this.name, this.radius = 24});
+  const PersonAvatar(
+      {super.key, this.url, required this.name, this.radius = 24});
 
   final String? url;
   final String name;
@@ -206,7 +231,9 @@ class PersonAvatar extends StatelessWidget {
     final fallback = CircleAvatar(
       radius: radius,
       backgroundColor: AppColors.nightSoft,
-      child: Text(initialsOf(name), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+      child: Text(initialsOf(name),
+          style: const TextStyle(
+              color: Colors.white, fontWeight: FontWeight.w700)),
     );
     if (url == null || !url!.startsWith('http')) return fallback;
     return ClipOval(
@@ -232,7 +259,8 @@ class PriceLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       formatFcfa(amount),
-      style: TextStyle(fontSize: size, fontWeight: FontWeight.w700, color: AppColors.ink),
+      style: TextStyle(
+          fontSize: size, fontWeight: FontWeight.w700, color: AppColors.ink),
     );
   }
 }
@@ -242,6 +270,7 @@ class LoadingCenter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(child: CircularProgressIndicator(color: AppColors.emeraldDeep));
+    return const Center(
+        child: CircularProgressIndicator(color: AppColors.emeraldDeep));
   }
 }

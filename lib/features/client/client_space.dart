@@ -84,7 +84,8 @@ class ClientHomePage extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           NightHeader(
-            title: 'Bonjour${user == null ? '' : ', ${user.name.split(' ').first}'}',
+            title:
+                'Bonjour${user == null ? '' : ', ${user.name.split(' ').first}'}',
             subtitle: location.ready
                 ? 'Position utilisée pour les dépanneurs proches.'
                 : 'Autorisez la localisation pour voir qui est proche.',
@@ -132,7 +133,9 @@ class ClientHomePage extends StatelessWidget {
                       children: [
                         Icon(service.icon, color: AppColors.emeraldDeep),
                         const Spacer(),
-                        Text(service.label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        Text(service.label,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w700)),
                       ],
                     ),
                   ),
@@ -169,14 +172,18 @@ class ClientHomePage extends StatelessWidget {
                 ..sort((a, b) {
                   final tierCmp = _rankTech(a).compareTo(_rankTech(b));
                   if (tierCmp != 0) return tierCmp;
-                  final left = distanceKm(location.lat, location.lng, a.lat!, a.lng!);
-                  final right = distanceKm(location.lat, location.lng, b.lat!, b.lng!);
+                  final left =
+                      distanceKm(location.lat, location.lng, a.lat!, a.lng!);
+                  final right =
+                      distanceKm(location.lat, location.lng, b.lat!, b.lng!);
                   return left.compareTo(right);
                 });
               if (techs.isEmpty) {
                 return const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 20),
-                  child: SoftCard(child: Text('Aucun technicien disponible pour le moment.')),
+                  child: SoftCard(
+                      child:
+                          Text('Aucun technicien disponible pour le moment.')),
                 );
               }
               return Column(
@@ -219,7 +226,8 @@ class _TechTile extends StatelessWidget {
     return SoftCard(
       onTap: () => Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => TechnicianPublicPage(technicianId: tech.id)),
+        MaterialPageRoute(
+            builder: (_) => TechnicianPublicPage(technicianId: tech.id)),
       ),
       child: Row(
         children: [
@@ -234,7 +242,8 @@ class _TechTile extends StatelessWidget {
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(tech.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(tech.name,
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
                     if (tech.isFeatured)
                       const StatusPill(label: 'Mis en avant', tone: 'live'),
                     if (tech.isPremium)
@@ -250,7 +259,8 @@ class _TechTile extends StatelessWidget {
           ),
           Text(
             formatDistance(distance),
-            style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.emeraldDeep),
+            style: const TextStyle(
+                fontWeight: FontWeight.w700, color: AppColors.emeraldDeep),
           ),
         ],
       ),
@@ -271,7 +281,8 @@ class NearbyPage extends StatelessWidget {
       body: StreamBuilder<List<TechnicianProfile>>(
         stream: context.read<TechnicianService>().watchAvailable(),
         builder: (context, snap) {
-          final techs = (snap.data ?? const <TechnicianProfile>[]).where((tech) {
+          final techs =
+              (snap.data ?? const <TechnicianProfile>[]).where((tech) {
             if (!tech.hasLocation) return false;
             if (serviceId == null) return true;
             return tech.services.contains(serviceId);
@@ -301,7 +312,8 @@ class NearbyPage extends StatelessWidget {
             );
           }
           return GoogleMap(
-            initialCameraPosition: CameraPosition(target: LatLng(location.lat, location.lng), zoom: 12),
+            initialCameraPosition: CameraPosition(
+                target: LatLng(location.lat, location.lng), zoom: 12),
             myLocationEnabled: location.ready,
             markers: {
               for (final tech in techs)
@@ -311,7 +323,9 @@ class NearbyPage extends StatelessWidget {
                   infoWindow: InfoWindow(title: tech.name),
                   onTap: () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => TechnicianPublicPage(technicianId: tech.id)),
+                    MaterialPageRoute(
+                        builder: (_) =>
+                            TechnicianPublicPage(technicianId: tech.id)),
                   ),
                 ),
             },
@@ -347,8 +361,11 @@ class TechnicianPublicPage extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(tech.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-                        Text(tech.city, style: const TextStyle(color: AppColors.muted)),
+                        Text(tech.name,
+                            style: const TextStyle(
+                                fontSize: 22, fontWeight: FontWeight.w700)),
+                        Text(tech.city,
+                            style: const TextStyle(color: AppColors.muted)),
                         const SizedBox(height: 4),
                         Wrap(
                           spacing: 6,
@@ -363,7 +380,8 @@ class TechnicianPublicPage extends StatelessWidget {
                             if (tech.isPremium)
                               const StatusPill(label: 'Premium', tone: 'good'),
                             if (tech.isFeatured)
-                              const StatusPill(label: 'Mis en avant', tone: 'live'),
+                              const StatusPill(
+                                  label: 'Mis en avant', tone: 'live'),
                           ],
                         ),
                       ],
@@ -372,7 +390,8 @@ class TechnicianPublicPage extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 16),
-              Text(tech.services.map((id) => serviceById(id).label).join(' · ')),
+              Text(
+                  tech.services.map((id) => serviceById(id).label).join(' · ')),
               if (tech.bio.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Text(tech.bio, style: const TextStyle(height: 1.4)),
@@ -450,7 +469,8 @@ class _MissionList extends StatelessWidget {
                       serviceById(mission.serviceType).label,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    Text(mission.description, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    Text(mission.description,
+                        maxLines: 2, overflow: TextOverflow.ellipsis),
                     const SizedBox(height: 6),
                     StatusPill(
                       label: missionStatusLabel(mission.status),

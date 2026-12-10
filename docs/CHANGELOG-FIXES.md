@@ -5,6 +5,101 @@ sur un téléphone réel, et les points de vigilance pour la mise en production.
 
 ---
 
+## Lot 8 — Derniers risques avant tests sur téléphone (10/12/2026)
+
+Sept risques qui empêchaient de considérer les builds Android/iOS comme testables ont été
+corrigés dans le code, pas seulement documentés.
+
+### 1. Firebase obligatoire pour un APK de production (`.github/workflows/apk.yml`)
+
+Avant : sans `GOOGLE_SERVICES_JSON_BASE64`, le workflow se contentait d'un
+`::warning::` et publiait un APK **sans aucune notification push**. Il était impossible de
+distinguer cet APK d'un build complet depuis la page des releases.
+Maintenant : le secret est obligatoire, le JSON est validé
+(`scripts/verify-google-services.py` : JSON lisible, `project_info.project_id` présent,
+`client[].client_info.android_client_info.package_name == com.godepanne.app`, clé API
+présente), le fichier n'est jamais affiché ni déposé en artefact et il est supprimé en
+`if: always()`. Après compilation, `scripts/verify-apk-firebase.sh` lit le manifeste
+fusionné et la table des ressources de l'APK et **fait échouer le job** si
+`FirebaseInitProvider`, `google_app_id`, `POST_NOTIFICATIONS` ou le canal `missions`
+manquent. La préproduction utilise un fichier Firebase **distinct**
+(`STAGING_GOOGLE_SERVICES_JSON_BASE64`, paquet `com.godepanne.app.staging`) et le workflow
+refuse explicitement un fichier pointant sur le projet de production.
+
+Vérifié ici : build production réel avec un `google-services.json` de test →
+`APK vérifié : paquet com.godepanne.app, Firebase initialisé, POST_NOTIFICATIONS et canal
+« missions » présents` ; même script sur un APK construit **sans** Firebase →
+`::error::Ressource google_app_id absente` (échec attendu).
+
+### 2. Firebase Messaging et cycle UIScene (`ios/Runner/AppDelegate.swift`)
+
+`FLTFirebaseMessagingPlugin.configureNotificationCenterDelegate()` est désormais appelé
+dans `didFinishLaunchingWithOptions`, avant le retour vers `super`, comme l'exige
+`firebase_messaging` 17.1.0 (vérifié dans le paquet publié :
+`ios/firebase_messaging/Sources/firebase_messaging/include/FLTFirebaseMessagingPlugin.h`,
+« Apps that adopt the UIScene lifecycle should call this from
+application:didFinishLaunchingWithOptions: before returning »). L'import correct est
+`firebase_messaging` (module du plugin), pas `FirebaseMessaging` (SDK natif). `FirebaseApp
+.configure()` reste unique et conditionné à `FirebaseApp.app() == nil` ;
+`GeneratedPluginRegistrant.register` est conservé.
+
+### 3. Entitlements APNs par configuration (`ios/`)
+
+Avant : `aps-environment = production` dans l'unique `Runner.entitlements`, utilisé par
+**toutes** les configurations, y compris Debug. Un build de test n'obtenait ainsi qu'un
+jeton de production que Firebase tente de joindre en sandbox : aucune notification.
+Maintenant : `RunnerDebug.entitlements` (`development`) pour Debug, `Runner.entitlements`
+(`production`) pour Release et Profile, câblés dans `project.pbxproj`.
+`scripts/verify-apns-entitlement-config.sh` contrôle la cohérence en CI (sans Xcode) et
+`scripts/verify-apns-entitlement.sh` lit l'entitlement **signé** d'une IPA/archive et
+échoue si la valeur ne correspond pas au type de build.
+
+### 4. `scripts/preflight-production.sh`
+
+Nouveau script, sans affichage de secret : variables de build (`APP_ENV`, refus de
+`USE_LOCAL_BACKEND=true`, refus d'une URL locale/de test, refus d'une clé `sb_secret_`
+dans un binaire), fichiers Firebase Android/iOS liés au bon paquet, entitlements APNs,
+puis backend : migrations appliquées (contrôle par objets réels du schéma), fonctions Edge
+déployées, secrets Edge attendus, buckets `issues`/`kyc`/`avatars` privés, file
+`push_outbox` non bloquée, aucun paiement `SUCCESS` sans montant vérifié, rapport de santé.
+En local un backend non vérifiable est signalé ; en `--ci` tout manque est un échec.
+
+### 5. `.github/workflows/backend-smoke.yml` + `supabase/tests/staging_backend_test.ts`
+
+Workflow `workflow_dispatch` **uniquement**, qui ne lit que les secrets `STAGING_*` et
+**refuse explicitement** une URL contenant la référence de production
+(`ymrrjhxzuvjpgnjebnnm`). Tests : connexion et profil, profil d'autrui illisible, pièce KYC
+d'un tiers inaccessible, bucket `issues` non public, création/suppression d'un appareil,
+appareil d'autrui refusé, mission de test avec position approximative avant affectation
+(puis suppression), purge appelable par lots de plus de 100, connexion invalide refusée.
+Chaque test nettoie dans un `finally`.
+
+### 6. Cible FCM : identifiant d'installation (FID) au lieu du jeton
+
+`firebase_messaging` 17.1.0 déprécie `getToken()`/`onTokenRefresh()`/`deleteToken()` ;
+l'API FCM HTTP v1 déprécie `message.token` au profit de `message.fid`. L'application
+utilise `register()`/`onRegistered`/`unregister()`, enregistre le FID avec
+`token_kind = 'fid'`, et `dispatch-push` envoie `message.fid` pour ces lignes et
+`message.token` pour les anciennes. Migration `20261210120000_push_fid.sql` (colonne +
+contrainte + trigger de valeur par défaut). L'insertion retente sans `token_kind` si la
+migration n'est pas encore appliquée quelque part.
+
+### 7. Documentation alignée
+
+`README.md`, `PAIEMENT.md`, `docs/SETUP.md`, `docs/RELEASE.md` : plus d'achat numérique
+dans le mobile, plus de `claimAdmin` ni de Cloud Functions `europe-west1`, secrets
+renommés (`FCM_SERVICE_ACCOUNT_JSON`, `CLEANUP_CRON_SECRET`, `HEALTH_REPORT_SECRET`),
+Firebase présenté comme obligatoire, `source = 'web_portal'` explicitement décrit comme
+non probant.
+
+### Reste à valider sur un téléphone
+
+Réception d'une notification app **fermée**, **en arrière-plan** et **ouverte** (Android
+et iOS), tap qui ouvre la mission, autorisation refusée puis accordée, et rotation du FID
+après réinstallation.
+
+---
+
 ## Lot 7 — CI sur PR, release manuelle, tests d'intégration, surveillance (26/11/2026)
 
 ### Ajouté

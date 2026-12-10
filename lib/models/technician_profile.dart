@@ -152,14 +152,17 @@ class TechnicianProfile {
       city: data['city'] as String? ?? 'Ouagadougou',
       rating: doubleOf(data['rating']) ?? 0,
       reviewCount: intOf(data['review_count'] ?? data['reviewCount']),
-      indicativePrice: intOf(data['indicative_price'] ?? data['indicativePrice'], 5000),
+      indicativePrice:
+          intOf(data['indicative_price'] ?? data['indicativePrice'], 5000),
       available: boolOf(data['available']),
       verified: boolOf(data['verified']),
-      verificationStatus:
-          (data['verification_status'] ?? data['verificationStatus']) as String? ??
-              'not_submitted',
-      rejectionNote: (data['rejection_note'] ?? data['rejectionNote']) as String?,
-      zoneRadiusKm: doubleOf(data['zone_radius_km'] ?? data['zoneRadiusKm']) ?? 15,
+      verificationStatus: (data['verification_status'] ??
+              data['verificationStatus']) as String? ??
+          'not_submitted',
+      rejectionNote:
+          (data['rejection_note'] ?? data['rejectionNote']) as String?,
+      zoneRadiusKm:
+          doubleOf(data['zone_radius_km'] ?? data['zoneRadiusKm']) ?? 15,
       lat: doubleOf(data['lat']),
       lng: doubleOf(data['lng']),
       premiumUntil: dateOf(data['premium_until'] ?? data['premiumUntil']),
@@ -170,28 +173,37 @@ class TechnicianProfile {
           doubleOf(data['commission_rate'] ?? data['commissionRate']) ??
               AppConfig.commissionRate,
       payoutPhone: (data['payout_phone'] ?? data['payoutPhone']) as String?,
-      payoutNetwork: (data['payout_network'] ?? data['payoutNetwork']) as String?,
-      idDocumentPath: (data['id_document_path'] ?? data['idDocumentPath']) as String?,
-      idDocumentFrontPath:
-          (data['id_document_front_path'] ?? data['idDocumentFrontPath']) as String?,
-      idDocumentBackPath:
-          (data['id_document_back_path'] ?? data['idDocumentBackPath']) as String?,
+      payoutNetwork:
+          (data['payout_network'] ?? data['payoutNetwork']) as String?,
+      idDocumentPath:
+          (data['id_document_path'] ?? data['idDocumentPath']) as String?,
+      idDocumentFrontPath: (data['id_document_front_path'] ??
+          data['idDocumentFrontPath']) as String?,
+      idDocumentBackPath: (data['id_document_back_path'] ??
+          data['idDocumentBackPath']) as String?,
       kycDocumentType:
-          (data['kyc_document_type'] ?? data['kycDocumentType']) as String? ?? 'cnib',
+          (data['kyc_document_type'] ?? data['kycDocumentType']) as String? ??
+              'cnib',
       kycFrontMime: (data['kyc_front_mime'] ?? data['kycFrontMime']) as String?,
-      kycFrontSize: data['kyc_front_size'] != null || data['kycFrontSize'] != null
-          ? intOf(data['kyc_front_size'] ?? data['kycFrontSize'])
-          : null,
-      kycFrontUpdatedAt: dateOf(data['kyc_front_updated_at'] ?? data['kycFrontUpdatedAt']),
+      kycFrontSize:
+          data['kyc_front_size'] != null || data['kycFrontSize'] != null
+              ? intOf(data['kyc_front_size'] ?? data['kycFrontSize'])
+              : null,
+      kycFrontUpdatedAt:
+          dateOf(data['kyc_front_updated_at'] ?? data['kycFrontUpdatedAt']),
       kycBackMime: (data['kyc_back_mime'] ?? data['kycBackMime']) as String?,
       kycBackSize: data['kyc_back_size'] != null || data['kycBackSize'] != null
           ? intOf(data['kyc_back_size'] ?? data['kycBackSize'])
           : null,
-      kycBackUpdatedAt: dateOf(data['kyc_back_updated_at'] ?? data['kycBackUpdatedAt']),
-      kycSubmittedAt: dateOf(data['kyc_submitted_at'] ?? data['kycSubmittedAt']),
-      kycLastModifiedAt: dateOf(data['kyc_last_modified_at'] ?? data['kycLastModifiedAt']),
+      kycBackUpdatedAt:
+          dateOf(data['kyc_back_updated_at'] ?? data['kycBackUpdatedAt']),
+      kycSubmittedAt:
+          dateOf(data['kyc_submitted_at'] ?? data['kycSubmittedAt']),
+      kycLastModifiedAt:
+          dateOf(data['kyc_last_modified_at'] ?? data['kycLastModifiedAt']),
       kycReviewedAt: dateOf(data['kyc_reviewed_at'] ?? data['kycReviewedAt']),
-      kycReviewedBy: (data['kyc_reviewed_by'] ?? data['kycReviewedBy']) as String?,
+      kycReviewedBy:
+          (data['kyc_reviewed_by'] ?? data['kycReviewedBy']) as String?,
       createdAt: dateOf(data['created_at'] ?? data['createdAt']),
     );
   }
@@ -217,39 +229,53 @@ class TechnicianProfile {
       lng: lng,
       premiumUntil: premiumUntil,
       featuredUntil: featuredUntil,
-      totalEarnings: intOf(data['total_earnings'] ?? data['totalEarnings'], totalEarnings),
-      commissionDue: intOf(data['commission_due'] ?? data['commissionDue'], commissionDue),
+      totalEarnings:
+          intOf(data['total_earnings'] ?? data['totalEarnings'], totalEarnings),
+      commissionDue:
+          intOf(data['commission_due'] ?? data['commissionDue'], commissionDue),
       commissionRate:
-          doubleOf(data['commission_rate'] ?? data['commissionRate']) ?? commissionRate,
-      payoutPhone: (data['payout_phone'] ?? data['payoutPhone'] ?? payoutPhone) as String?,
-      payoutNetwork:
-          (data['payout_network'] ?? data['payoutNetwork'] ?? payoutNetwork) as String?,
-      idDocumentPath:
-          (data['id_document_path'] ?? data['idDocumentPath'] ?? idDocumentPath) as String?,
+          doubleOf(data['commission_rate'] ?? data['commissionRate']) ??
+              commissionRate,
+      payoutPhone: (data['payout_phone'] ?? data['payoutPhone'] ?? payoutPhone)
+          as String?,
+      payoutNetwork: (data['payout_network'] ??
+          data['payoutNetwork'] ??
+          payoutNetwork) as String?,
+      idDocumentPath: (data['id_document_path'] ??
+          data['idDocumentPath'] ??
+          idDocumentPath) as String?,
       idDocumentFrontPath: (data['id_document_front_path'] ??
-              data['idDocumentFrontPath'] ??
-              idDocumentFrontPath) as String?,
+          data['idDocumentFrontPath'] ??
+          idDocumentFrontPath) as String?,
       idDocumentBackPath: (data['id_document_back_path'] ??
-              data['idDocumentBackPath'] ??
-              idDocumentBackPath) as String?,
+          data['idDocumentBackPath'] ??
+          idDocumentBackPath) as String?,
       kycDocumentType: (data['kyc_document_type'] ??
-              data['kycDocumentType'] ??
-              kycDocumentType) as String,
-      kycFrontMime: (data['kyc_front_mime'] ?? data['kycFrontMime'] ?? kycFrontMime) as String?,
+          data['kycDocumentType'] ??
+          kycDocumentType) as String,
+      kycFrontMime: (data['kyc_front_mime'] ??
+          data['kycFrontMime'] ??
+          kycFrontMime) as String?,
       kycFrontSize: (data['kyc_front_size'] ?? data['kycFrontSize']) == null
           ? kycFrontSize
           : intOf(data['kyc_front_size'] ?? data['kycFrontSize']),
       kycFrontUpdatedAt:
-          dateOf(data['kyc_front_updated_at'] ?? data['kycFrontUpdatedAt']) ?? kycFrontUpdatedAt,
-      kycBackMime: (data['kyc_back_mime'] ?? data['kycBackMime'] ?? kycBackMime) as String?,
+          dateOf(data['kyc_front_updated_at'] ?? data['kycFrontUpdatedAt']) ??
+              kycFrontUpdatedAt,
+      kycBackMime: (data['kyc_back_mime'] ?? data['kycBackMime'] ?? kycBackMime)
+          as String?,
       kycBackSize: (data['kyc_back_size'] ?? data['kycBackSize']) == null
           ? kycBackSize
           : intOf(data['kyc_back_size'] ?? data['kycBackSize']),
       kycBackUpdatedAt:
-          dateOf(data['kyc_back_updated_at'] ?? data['kycBackUpdatedAt']) ?? kycBackUpdatedAt,
-      kycSubmittedAt: dateOf(data['kyc_submitted_at'] ?? data['kycSubmittedAt']) ?? kycSubmittedAt,
+          dateOf(data['kyc_back_updated_at'] ?? data['kycBackUpdatedAt']) ??
+              kycBackUpdatedAt,
+      kycSubmittedAt:
+          dateOf(data['kyc_submitted_at'] ?? data['kycSubmittedAt']) ??
+              kycSubmittedAt,
       kycLastModifiedAt:
-          dateOf(data['kyc_last_modified_at'] ?? data['kycLastModifiedAt']) ?? kycLastModifiedAt,
+          dateOf(data['kyc_last_modified_at'] ?? data['kycLastModifiedAt']) ??
+              kycLastModifiedAt,
       kycReviewedAt: kycReviewedAt,
       kycReviewedBy: kycReviewedBy,
       createdAt: createdAt,

@@ -26,9 +26,19 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   debugPrint('[push] message en arrière-plan : ${message.messageId}');
 }
 
-/// Notifications réelles : FCM (Android + iOS), enregistrement du jeton dans
-/// `device_tokens`, révocation à la déconnexion, et ouverture de la mission au
-/// tap (application fermée, en arrière-plan ou au premier plan).
+/// Notifications réelles : FCM (Android + iOS), enregistrement de l'identifiant
+/// d'installation dans `device_tokens`, révocation à la déconnexion, et
+/// ouverture de la mission au tap (application fermée, en arrière-plan ou au
+/// premier plan).
+///
+/// **Identifiant envoyé = FID, pas un jeton.** Depuis `firebase_messaging` 17,
+/// `getToken()` / `onTokenRefresh()` / `deleteToken()` sont dépréciés : le
+/// remplacement est `register()` / `onRegistered` / `unregister()`, qui
+/// renvoient un **Firebase Installation ID (FID)**. L'API FCM HTTP v1 déprécie
+/// `message.token` au profit de `message.fid`, que `dispatch-push` utilise
+/// désormais. La colonne s'appelle toujours `token` en base (compatibilité avec
+/// les versions installées) mais contient le FID ; `token_kind` le dit
+/// explicitement.
 ///
 /// Tant que les fichiers Firebase (`google-services.json`,
 /// `GoogleService-Info.plist`) ne sont pas présents — un contributeur sans
@@ -105,28 +115,43 @@ class NotificationService {
     }
   }
 
-  /// Jeton d'enregistrement FCM courant (`null` si Firebase n'est pas configuré).
+  /// Identifiant d'installation FCM (FID) courant, `null` si Firebase n'est
+  /// pas configuré ou si l'enregistrement n'aboutit pas dans le délai.
   ///
-  /// Utilise `register()` + `onRegistered` (API actuelle de firebase_messaging 17).
-  /// Le jeton peut mettre quelques secondes à arriver sur un réseau lent : on
-  /// attend jusqu'à [timeout] puis on renvoie `null` sans bloquer l'application.
-  Future<String?> token({Duration timeout = const Duration(seconds: 12)}) async {
+  /// `register()` est idempotent : appelé alors que l'installation est déjà
+  /// enregistrée, il redéclenche `onRegistered` avec le même FID.
+  Future<String?> token(
+      {Duration timeout = const Duration(seconds: 15)}) async {
     if (!_firebaseReady) return null;
+    final messaging = FirebaseMessaging.instance;
+    // `onRegistered` est un flux : s'abonner AVANT register() évite de manquer
+    // la réponse si elle arrive pendant l'appel.
+    final completer = Completer<String?>();
+    final sub = messaging.onRegistered.listen(
+      (fid) {
+        if (!completer.isCompleted && fid.isNotEmpty) {
+          completer.complete(_remember(fid));
+        }
+      },
+      onError: (Object error) {
+        debugPrint('[push] onRegistered en erreur : $error');
+        if (!completer.isCompleted) completer.complete(null);
+      },
+    );
     try {
-      final messaging = FirebaseMessaging.instance;
-      final ready = await messaging.onRegistered.first.timeout(timeout, onTimeout: () => '');
-      if (ready.isNotEmpty) return _remember(ready);
       await messaging.register();
-      final registered =
-          await messaging.onRegistered.first.timeout(timeout, onTimeout: () => '');
-      if (registered.isEmpty) {
-        debugPrint('[push] enregistrement FCM non confirmé dans le délai.');
-        return null;
-      }
-      return _remember(registered);
+      return await completer.future.timeout(
+        timeout,
+        onTimeout: () {
+          debugPrint('[push] enregistrement FCM non confirmé dans le délai.');
+          return null;
+        },
+      );
     } catch (error) {
-      debugPrint('[push] jeton indisponible : $error');
+      debugPrint('[push] enregistrement FCM impossible : $error');
       return null;
+    } finally {
+      await sub.cancel();
     }
   }
 
@@ -135,18 +160,21 @@ class NotificationService {
     return id;
   }
 
-  /// Rafraîchissements du jeton d'enregistrement.
-  Stream<String> tokenRefresh() {
+  /// Renouvellements de l'identifiant d'installation (réinstallation, données
+  /// effacées, restauration de sauvegarde).
+  Stream<String> onRegistered() {
     if (!_firebaseReady) return const Stream<String>.empty();
     return FirebaseMessaging.instance.onRegistered;
   }
 
-  /// Active l'ensemble : permission, enregistrement du jeton, écoute des taps.
+  /// Active l'ensemble : permission, enregistrement du FID, écoute des taps.
   ///
   /// À appeler après la connexion. Idempotent : un second appel met simplement à
   /// jour le jeton.
   Future<void> startForUser(String uid) async {
-    if (!_firebaseReady || LocalBackendScope.isInstalled || !BackendGate.ready) {
+    if (!_firebaseReady ||
+        LocalBackendScope.isInstalled ||
+        !BackendGate.ready) {
       return;
     }
     final allowed = await requestPermission();
@@ -159,8 +187,8 @@ class NotificationService {
       await saveDeviceToken(token: value, platform: _platform());
       _lastToken = value;
     }
-    _tokenSub ??= tokenRefresh().listen((fresh) async {
-      if (fresh.isEmpty) return;
+    _tokenSub ??= onRegistered().listen((fresh) async {
+      if (fresh.isEmpty || fresh == _lastToken) return;
       _lastToken = fresh;
       await saveDeviceToken(token: fresh, platform: _platform());
     });
@@ -203,69 +231,100 @@ class NotificationService {
     _lastToken = null;
   }
 
-  /// Enregistre un jeton réel. N'invente rien : sans jeton ou sans session,
-  /// aucun enregistrement.
+  /// Enregistre un identifiant d'installation réel. Si la colonne `token_kind`
+  /// n'existe pas encore sur un environnement donné, l'insertion est retentée
+  /// sans elle plutôt que de perdre l'appareil.
   Future<void> saveDeviceToken({
     required String token,
     required String platform,
   }) async {
-    if (LocalBackendScope.isInstalled || !BackendGate.ready || token.length < 20) return;
+    if (LocalBackendScope.isInstalled ||
+        !BackendGate.ready ||
+        token.length < 20) return;
     final uid = _db.auth.currentUser?.id;
     if (uid == null) return;
     if (platform != 'android' && platform != 'ios') return;
+    final row = <String, dynamic>{
+      'user_id': uid,
+      'token': token,
+      'token_kind': 'fid',
+      'platform': platform,
+      'device_model': _deviceModel,
+      'app_version': const String.fromEnvironment('FLUTTER_BUILD_NAME'),
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    };
     try {
-      await _db.from('device_tokens').upsert({
-        'user_id': uid,
-        'token': token,
-        'platform': platform,
-        'device_model': _deviceModel,
-        'app_version': const String.fromEnvironment('FLUTTER_BUILD_NAME'),
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      }, onConflict: 'token');
+      await _db.from('device_tokens').upsert(row, onConflict: 'token');
     } on PostgrestException catch (error) {
-      debugPrint('[push] enregistrement du jeton refusé : ${error.message}');
+      // Migration `push_fid` non encore appliquée sur cet environnement :
+      // l'appareil doit tout de même être enregistré.
+      if (error.message.contains('token_kind')) {
+        row.remove('token_kind');
+        try {
+          await _db.from('device_tokens').upsert(row, onConflict: 'token');
+          return;
+        } on PostgrestException catch (retry) {
+          debugPrint('[push] enregistrement refusé : ${retry.message}');
+          return;
+        }
+      }
+      debugPrint('[push] enregistrement refusé : ${error.message}');
     }
   }
 
   Future<void> removeDeviceToken(String token) async {
-    if (LocalBackendScope.isInstalled || !BackendGate.ready || token.isEmpty) return;
+    if (LocalBackendScope.isInstalled || !BackendGate.ready || token.isEmpty)
+      return;
     try {
       await _db.from('device_tokens').delete().eq('token', token);
+    } catch (error) {
+      debugPrint('[push] suppression en base impossible : $error');
+    }
+    // Le désenregistrement FCM a lieu même si la ligne SQL a disparu (jeton
+    // déjà invalidé par dispatch-push) : sinon l'installation resterait
+    // joignable après une déconnexion.
+    try {
       await FirebaseMessaging.instance.unregister();
     } catch (error) {
-      debugPrint('[push] suppression du jeton impossible : $error');
+      debugPrint('[push] désenregistrement FCM impossible : $error');
     }
   }
 
   /// Notifications in-app (Realtime), utilisées quand l'application est ouverte.
   Stream<AppNotice> incoming() {
-    if (LocalBackendScope.isInstalled || !BackendGate.ready) return const Stream.empty();
+    if (LocalBackendScope.isInstalled || !BackendGate.ready)
+      return const Stream.empty();
     final uid = _db.auth.currentUser?.id;
     if (uid == null) return const Stream.empty();
     final seen = <String>{};
     var first = true;
-    return _db.from('notifications').stream(primaryKey: ['id']).eq('user_id', uid).expand((rows) {
-      if (first) {
-        first = false;
-        for (final row in rows) {
-          final id = row['id'];
-          if (id is String) seen.add(id);
-        }
-        return const <AppNotice>[];
-      }
-      final fresh = <AppNotice>[];
-      for (final row in rows) {
-        final id = row['id'];
-        if (id is! String || !seen.add(id)) continue;
-        final mission = row['mission_id'];
-        fresh.add(AppNotice(
-          title: row['title'] as String? ?? 'Go Dépanne',
-          body: row['body'] as String? ?? '',
-          missionId: mission is String && mission.isNotEmpty ? mission : null,
-        ));
-      }
-      return fresh;
-    });
+    return _db
+        .from('notifications')
+        .stream(primaryKey: ['id'])
+        .eq('user_id', uid)
+        .expand((rows) {
+          if (first) {
+            first = false;
+            for (final row in rows) {
+              final id = row['id'];
+              if (id is String) seen.add(id);
+            }
+            return const <AppNotice>[];
+          }
+          final fresh = <AppNotice>[];
+          for (final row in rows) {
+            final id = row['id'];
+            if (id is! String || !seen.add(id)) continue;
+            final mission = row['mission_id'];
+            fresh.add(AppNotice(
+              title: row['title'] as String? ?? 'Go Dépanne',
+              body: row['body'] as String? ?? '',
+              missionId:
+                  mission is String && mission.isNotEmpty ? mission : null,
+            ));
+          }
+          return fresh;
+        });
   }
 
   void dispose() {

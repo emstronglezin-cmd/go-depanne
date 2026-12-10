@@ -49,7 +49,11 @@ void main() {
       final client = Supabase.instance.client;
       final uid = client.auth.currentUser?.id;
       expect(uid, isNotNull, reason: 'La connexion a échoué.');
-      final profile = await client.from('profiles').select('id, role, blocked').eq('id', uid!).maybeSingle();
+      final profile = await client
+          .from('profiles')
+          .select('id, role, blocked')
+          .eq('id', uid!)
+          .maybeSingle();
       expect(profile, isNotNull);
       expect(profile!['blocked'], isFalse);
     });
@@ -70,19 +74,25 @@ void main() {
         expect(signedUrl, contains('token='));
       }
       // Un accès public direct doit échouer sur un bucket privé.
-      final publicUrl = client.storage.from('avatars').getPublicUrl('$uid/photo.jpg');
+      final publicUrl =
+          client.storage.from('avatars').getPublicUrl('$uid/photo.jpg');
       expect(publicUrl, contains('/object/public/'));
     });
 
     test('les montants de paiement viennent du serveur', () async {
       final client = Supabase.instance.client;
-      final settings = await client.from('settings').select().eq('id', 'monetization').maybeSingle();
+      final settings = await client
+          .from('settings')
+          .select()
+          .eq('id', 'monetization')
+          .maybeSingle();
       expect(settings, isNotNull);
       expect(settings!['premium_price'], isA<int>());
       expect(settings['boost_price'], isA<int>());
     });
 
-    test('un pack numérique ne peut pas être acheté depuis l’application', () async {
+    test('un pack numérique ne peut pas être acheté depuis l’application',
+        () async {
       final client = Supabase.instance.client;
       final uid = client.auth.currentUser!.id;
       await expectLater(
@@ -103,10 +113,12 @@ void main() {
       await expectLater(
         client.from('profiles').update({'role': 'admin'}).eq('id', uid),
         throwsA(anything),
-        reason: 'profiles_role_guard doit refuser toute élévation de privilège.',
+        reason:
+            'profiles_role_guard doit refuser toute élévation de privilège.',
       );
     });
-  }, skip: (unsafe || !configured)
-      ? 'Tests d’intégration : renseignez un projet de PRÉPRODUCTION (jamais la production).'
-      : null);
+  },
+      skip: (unsafe || !configured)
+          ? 'Tests d’intégration : renseignez un projet de PRÉPRODUCTION (jamais la production).'
+          : null);
 }

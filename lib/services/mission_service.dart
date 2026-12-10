@@ -22,7 +22,8 @@ class MissionService {
 
   Stream<List<Mission>> watchClient(String uid) {
     if (_local) {
-      return LocalStore.instance.watch(() => LocalStore.instance.missions(clientId: uid));
+      return LocalStore.instance
+          .watch(() => LocalStore.instance.missions(clientId: uid));
     }
     return _db
         .from('my_missions_view')
@@ -33,7 +34,8 @@ class MissionService {
 
   Stream<List<Mission>> watchTechnician(String uid) {
     if (_local) {
-      return LocalStore.instance.watch(() => LocalStore.instance.missions(technicianId: uid));
+      return LocalStore.instance
+          .watch(() => LocalStore.instance.missions(technicianId: uid));
     }
     return _db
         .from('my_missions_view')
@@ -48,29 +50,36 @@ class MissionService {
   /// tronquée, ni téléphone ni coordonnées exactes (règle serveur, pas UI).
   Stream<List<Mission>> watchOpenBroadcasts() {
     if (_local) {
-      return LocalStore.instance.watch(() => LocalStore.instance.missions(status: 'pending'));
+      return LocalStore.instance
+          .watch(() => LocalStore.instance.missions(status: 'pending'));
     }
-    return _db
-        .from('open_missions_view')
-        .stream(primaryKey: ['id'])
-        .map((rows) => _missions(rows, exactAddress: false));
+    return _db.from('open_missions_view').stream(
+        primaryKey: ['id']).map((rows) => _missions(rows, exactAddress: false));
   }
 
   Stream<Mission?> watchOne(String id) {
-    if (_local) return LocalStore.instance.watch(() => LocalStore.instance.oneMission(id));
-    return _db.from('my_missions_view').stream(primaryKey: ['id']).eq('id', id).map((rows) {
-      if (rows.isEmpty) return null;
-      return Mission.fromRow(Map<String, dynamic>.from(rows.first));
-    });
+    if (_local)
+      return LocalStore.instance
+          .watch(() => LocalStore.instance.oneMission(id));
+    return _db
+        .from('my_missions_view')
+        .stream(primaryKey: ['id'])
+        .eq('id', id)
+        .map((rows) {
+          if (rows.isEmpty) return null;
+          return Mission.fromRow(Map<String, dynamic>.from(rows.first));
+        });
   }
 
-  List<Mission> _missions(List<Map<String, dynamic>> rows, {bool exactAddress = true}) {
+  List<Mission> _missions(List<Map<String, dynamic>> rows,
+      {bool exactAddress = true}) {
     final list = rows
         .map((row) => Mission.fromRow(
               Map<String, dynamic>.from(row),
               id: row['id'] as String?,
             ))
-        .map((mission) => exactAddress ? mission : mission.withoutExactAddress())
+        .map(
+            (mission) => exactAddress ? mission : mission.withoutExactAddress())
         .toList();
     list.sort((a, b) => (b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0))
         .compareTo(a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0)));
@@ -110,25 +119,29 @@ class MissionService {
       throw AppException('Décrivez le problème en quelques mots.');
     }
     try {
-      final row = await _db.from('missions').insert({
-        'client_id': clientId,
-        'client_name': clientName,
-        'technician_id': technicianId,
-        'service_type': serviceType,
-        'description': description.trim(),
-        'address': address.trim(),
-        'city': city,
-        'lat': lat,
-        'lng': lng,
-        'indicative_price': indicativePrice,
-        'photo_url': photoUrl,
-        'status': 'pending',
-        'payment_status': 'unpaid',
-        'payment_method': 'none',
-        'commission_amount': 0,
-        'commission_paid': false,
-        'payout_status': 'none',
-      }).select('id').single();
+      final row = await _db
+          .from('missions')
+          .insert({
+            'client_id': clientId,
+            'client_name': clientName,
+            'technician_id': technicianId,
+            'service_type': serviceType,
+            'description': description.trim(),
+            'address': address.trim(),
+            'city': city,
+            'lat': lat,
+            'lng': lng,
+            'indicative_price': indicativePrice,
+            'photo_url': photoUrl,
+            'status': 'pending',
+            'payment_status': 'unpaid',
+            'payment_method': 'none',
+            'commission_amount': 0,
+            'commission_paid': false,
+            'payout_status': 'none',
+          })
+          .select('id')
+          .single();
       return row['id'] as String;
     } on PostgrestException catch (e) {
       throw AppException(e.message);
@@ -141,14 +154,23 @@ class MissionService {
   }
 
   Stream<List<ChatMessage>> watchMessages(String missionId) {
-    if (_local) return LocalStore.instance.watch(() => LocalStore.instance.messages(missionId));
-    return _db.from('messages').stream(primaryKey: ['id']).eq('mission_id', missionId).map((rows) {
-      final list = rows.map((row) => ChatMessage.fromRow(Map<String, dynamic>.from(row))).toList();
-      list.sort((a, b) => (a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0))
-          .compareTo(b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0)));
-      if (list.length > 200) return list.sublist(list.length - 200);
-      return list;
-    });
+    if (_local)
+      return LocalStore.instance
+          .watch(() => LocalStore.instance.messages(missionId));
+    return _db
+        .from('messages')
+        .stream(primaryKey: ['id'])
+        .eq('mission_id', missionId)
+        .map((rows) {
+          final list = rows
+              .map((row) => ChatMessage.fromRow(Map<String, dynamic>.from(row)))
+              .toList();
+          list.sort((a, b) =>
+              (a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0)).compareTo(
+                  b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0)));
+          if (list.length > 200) return list.sublist(list.length - 200);
+          return list;
+        });
   }
 
   Future<void> sendMessage({

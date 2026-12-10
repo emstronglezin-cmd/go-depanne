@@ -17,7 +17,8 @@ class WelcomePage extends StatefulWidget {
   State<WelcomePage> createState() => _WelcomePageState();
 }
 
-class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStateMixin {
+class _WelcomePageState extends State<WelcomePage>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 700),
@@ -31,7 +32,8 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
 
   @override
   Widget build(BuildContext context) {
-    final fade = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+    final fade =
+        CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
     return Scaffold(
       backgroundColor: AppColors.night,
       body: SafeArea(
@@ -46,12 +48,17 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
                 const Spacer(),
                 const Text(
                   'Go Dépanne',
-                  style: TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w700, height: 1),
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 40,
+                      fontWeight: FontWeight.w700,
+                      height: 1),
                 ),
                 const SizedBox(height: 10),
                 const Text(
                   'Un professionnel vérifié, près de chez vous, au Burkina Faso.',
-                  style: TextStyle(color: Color(0xFFD5DEE8), fontSize: 16, height: 1.4),
+                  style: TextStyle(
+                      color: Color(0xFFD5DEE8), fontSize: 16, height: 1.4),
                 ),
                 const SizedBox(height: 28),
                 PrimaryButton(
@@ -67,7 +74,8 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
                 Center(
                   child: TextButton(
                     onPressed: () => _open(const LegalPage()),
-                    child: const Text('Confidentialité et conditions', style: TextStyle(color: Color(0xFFD5DEE8))),
+                    child: const Text('Confidentialité et conditions',
+                        style: TextStyle(color: Color(0xFFD5DEE8))),
                   ),
                 ),
               ],
@@ -144,7 +152,8 @@ class _LoginPageState extends State<LoginPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
-            const Text('Revenez avec le même compte.', style: TextStyle(color: AppColors.muted, height: 1.4)),
+            const Text('Revenez avec le même compte.',
+                style: TextStyle(color: AppColors.muted, height: 1.4)),
             const SizedBox(height: 18),
             TextFormField(
               controller: _email,
@@ -153,7 +162,8 @@ class _LoginPageState extends State<LoginPage> {
               decoration: const InputDecoration(labelText: 'E-mail'),
               validator: (value) {
                 final email = (value ?? '').trim();
-                if (!email.contains('@') || !email.contains('.')) return 'Adresse e-mail invalide.';
+                if (!email.contains('@') || !email.contains('.'))
+                  return 'Adresse e-mail invalide.';
                 return null;
               },
             ),
@@ -162,16 +172,19 @@ class _LoginPageState extends State<LoginPage> {
               controller: _password,
               obscureText: true,
               decoration: const InputDecoration(labelText: 'Mot de passe'),
-              validator: (value) => (value ?? '').isEmpty ? 'Mot de passe requis' : null,
+              validator: (value) =>
+                  (value ?? '').isEmpty ? 'Mot de passe requis' : null,
             ),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ForgotPage())),
+                onPressed: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const ForgotPage())),
                 child: const Text('Mot de passe oublié'),
               ),
             ),
-            PrimaryButton(label: 'Se connecter', loading: _loading, onPressed: _submit),
+            PrimaryButton(
+                label: 'Se connecter', loading: _loading, onPressed: _submit),
           ],
         ),
       ),
@@ -215,11 +228,14 @@ class _RegisterPageState extends State<RegisterPage> {
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
     if (!isBfPhone(_phone.text)) {
-      showNotice(context, 'Numéro burkinabè invalide. Exemple : 70 12 34 56.', error: true);
+      showNotice(context, 'Numéro burkinabè invalide. Exemple : 70 12 34 56.',
+          error: true);
       return;
     }
     if (!_acceptedCgu) {
-      showNotice(context, 'Veuillez lire et accepter les conditions d’utilisation.', error: true);
+      showNotice(
+          context, 'Veuillez lire et accepter les conditions d’utilisation.',
+          error: true);
       return;
     }
     setState(() => _loading = true);
@@ -261,14 +277,17 @@ class _RegisterPageState extends State<RegisterPage> {
                 ButtonSegment(value: 'technician', label: Text('Technicien')),
               ],
               selected: {_role},
-              onSelectionChanged: (value) => setState(() => _role = value.first),
+              onSelectionChanged: (value) =>
+                  setState(() => _role = value.first),
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _name,
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(labelText: 'Nom'),
-              validator: (value) => (value ?? '').trim().length < 2 ? 'Indiquez votre nom.' : null,
+              validator: (value) => (value ?? '').trim().length < 2
+                  ? 'Indiquez votre nom.'
+                  : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -277,7 +296,8 @@ class _RegisterPageState extends State<RegisterPage> {
               decoration: const InputDecoration(labelText: 'E-mail'),
               validator: (value) {
                 final email = (value ?? '').trim();
-                if (!email.contains('@') || !email.contains('.')) return 'Adresse e-mail invalide.';
+                if (!email.contains('@') || !email.contains('.'))
+                  return 'Adresse e-mail invalide.';
                 return null;
               },
             ),
@@ -285,14 +305,19 @@ class _RegisterPageState extends State<RegisterPage> {
             TextFormField(
               controller: _phone,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Téléphone', prefixText: '+226 '),
-              validator: (value) => isBfPhone(value ?? '') ? null : 'Numéro burkinabè invalide.',
+              decoration: const InputDecoration(
+                  labelText: 'Téléphone', prefixText: '+226 '),
+              validator: (value) =>
+                  isBfPhone(value ?? '') ? null : 'Numéro burkinabè invalide.',
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _city,
               decoration: const InputDecoration(labelText: 'Ville'),
-              items: [for (final city in burkinaCities) DropdownMenuItem(value: city, child: Text(city))],
+              items: [
+                for (final city in burkinaCities)
+                  DropdownMenuItem(value: city, child: Text(city))
+              ],
               onChanged: (value) {
                 if (value != null) setState(() => _city = value);
               },
@@ -302,18 +327,23 @@ class _RegisterPageState extends State<RegisterPage> {
               controller: _password,
               obscureText: true,
               decoration: const InputDecoration(labelText: 'Mot de passe'),
-              validator: (value) => (value ?? '').length < 8 ? '8 caractères minimum.' : null,
+              validator: (value) =>
+                  (value ?? '').length < 8 ? '8 caractères minimum.' : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _confirm,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'Confirmer le mot de passe'),
-              validator: (value) => value == _password.text ? null : 'Les mots de passe ne correspondent pas.',
+              decoration:
+                  const InputDecoration(labelText: 'Confirmer le mot de passe'),
+              validator: (value) => value == _password.text
+                  ? null
+                  : 'Les mots de passe ne correspondent pas.',
             ),
             if (_role == 'technician') ...[
               const SizedBox(height: 18),
-              const Text('Métiers', style: TextStyle(fontWeight: FontWeight.w700)),
+              const Text('Métiers',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -380,11 +410,15 @@ class _RegisterPageState extends State<RegisterPage> {
               ),
             ),
             const SizedBox(height: 8),
-            PrimaryButton(label: 'Créer mon compte', loading: _loading, onPressed: _submit),
+            PrimaryButton(
+                label: 'Créer mon compte',
+                loading: _loading,
+                onPressed: _submit),
             const SizedBox(height: 8),
             const Text(
               'Le rôle choisi est enregistré sur votre profil. Un technicien doit soumettre sa pièce d’identité recto/verso et être validé par un administrateur avant de passer en ligne.',
-              style: TextStyle(color: AppColors.muted, height: 1.35, fontSize: 13),
+              style:
+                  TextStyle(color: AppColors.muted, height: 1.35, fontSize: 13),
             ),
           ],
         ),
@@ -416,7 +450,8 @@ class _ForgotPageState extends State<ForgotPage> {
     try {
       await auth.sendReset(_email.text);
       if (!mounted) return;
-      showNotice(context, 'Si ce compte existe, un e-mail de réinitialisation a été demandé.');
+      showNotice(context,
+          'Si ce compte existe, un e-mail de réinitialisation a été demandé.');
       Navigator.pop(context);
     } catch (e) {
       if (mounted) showNotice(context, '$e', error: true);
@@ -443,7 +478,8 @@ class _ForgotPageState extends State<ForgotPage> {
             decoration: const InputDecoration(labelText: 'E-mail'),
           ),
           const SizedBox(height: 16),
-          PrimaryButton(label: 'Envoyer le lien', loading: _loading, onPressed: _send),
+          PrimaryButton(
+              label: 'Envoyer le lien', loading: _loading, onPressed: _send),
         ],
       ),
     );
@@ -478,7 +514,8 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
       return;
     }
     if (!_acceptedCgu) {
-      showNotice(context, 'Veuillez accepter les conditions d’utilisation.', error: true);
+      showNotice(context, 'Veuillez accepter les conditions d’utilisation.',
+          error: true);
       return;
     }
     setState(() => _loading = true);
@@ -508,25 +545,32 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            const Text('Compléter le profil', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
+            const Text('Compléter le profil',
+                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             const Text(
               'Votre session est ouverte, mais le profil n’est pas encore lisible.',
               style: TextStyle(color: AppColors.muted, height: 1.4),
             ),
             const SizedBox(height: 18),
-            TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nom')),
+            TextField(
+                controller: _name,
+                decoration: const InputDecoration(labelText: 'Nom')),
             const SizedBox(height: 12),
             TextField(
               controller: _phone,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Téléphone', prefixText: '+226 '),
+              decoration: const InputDecoration(
+                  labelText: 'Téléphone', prefixText: '+226 '),
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _city,
               decoration: const InputDecoration(labelText: 'Ville'),
-              items: [for (final city in burkinaCities) DropdownMenuItem(value: city, child: Text(city))],
+              items: [
+                for (final city in burkinaCities)
+                  DropdownMenuItem(value: city, child: Text(city))
+              ],
               onChanged: (value) {
                 if (value != null) setState(() => _city = value);
               },
@@ -538,7 +582,8 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
                 ButtonSegment(value: 'technician', label: Text('Technicien')),
               ],
               selected: {_role},
-              onSelectionChanged: (value) => setState(() => _role = value.first),
+              onSelectionChanged: (value) =>
+                  setState(() => _role = value.first),
             ),
             const SizedBox(height: 12),
             CheckboxListTile(
@@ -567,7 +612,8 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
               ),
             ),
             const SizedBox(height: 12),
-            PrimaryButton(label: 'Enregistrer', loading: _loading, onPressed: _save),
+            PrimaryButton(
+                label: 'Enregistrer', loading: _loading, onPressed: _save),
             TextButton(
               onPressed: () => context.read<AuthProvider>().signOut(),
               child: const Text('Se déconnecter'),

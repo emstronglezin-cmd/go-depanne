@@ -83,7 +83,8 @@ void main() {
       'decision': 'resubmission_required',
       'note': 'Verso flou, reprenez la photo.',
     });
-    expect(store.technician(techId)?.verificationStatus, 'resubmission_required');
+    expect(
+        store.technician(techId)?.verificationStatus, 'resubmission_required');
     expect(store.technician(techId)?.verified, isFalse);
 
     // Technicien resoumet, Admin valide
@@ -106,7 +107,9 @@ void main() {
     expect(store.kycReviews(techId).length, 3);
   });
 
-  test('commissions 5%/3%, plafond, règlement partiel, litige et portail web store-safe', () async {
+  test(
+      'commissions 5%/3%, plafond, règlement partiel, litige et portail web store-safe',
+      () async {
     final store = LocalStore.instance;
 
     // Client + Technicien validé
@@ -180,10 +183,14 @@ void main() {
       'accept': true,
       'agreedPrice': 20000,
     });
-    await store.call('updateMissionStatus', {'missionId': missionId, 'status': 'en_route'});
-    await store.call('updateMissionStatus', {'missionId': missionId, 'status': 'in_progress'});
-    await store.call('updateMissionStatus', {'missionId': missionId, 'status': 'completed'});
-    final cash = await store.call('declareCashPayment', {'missionId': missionId});
+    await store.call(
+        'updateMissionStatus', {'missionId': missionId, 'status': 'en_route'});
+    await store.call('updateMissionStatus',
+        {'missionId': missionId, 'status': 'in_progress'});
+    await store.call(
+        'updateMissionStatus', {'missionId': missionId, 'status': 'completed'});
+    final cash =
+        await store.call('declareCashPayment', {'missionId': missionId});
     expect(cash['commissionAmount'], 600);
     expect(store.technician(techId)?.commissionDue, 600);
 
@@ -223,7 +230,11 @@ void main() {
       'note': 'Ajustement accordé.',
     });
     expect(store.technician(techId)?.commissionDue, 0);
-    expect(store.ledger(technicianId: techId).any((e) => e.eventType == 'correction_credit'), isTrue);
+    expect(
+        store
+            .ledger(technicianId: techId)
+            .any((e) => e.eventType == 'correction_credit'),
+        isTrue);
 
     // Paramètres personnalisés sauvegardés
     await store.saveSettings(const MonetizationSettings(

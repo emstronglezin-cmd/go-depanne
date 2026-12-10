@@ -24,8 +24,9 @@ interrogerait un backend de test est un incident, pas une commodité.
 | `STAGING_SUPABASE_URL`, `STAGING_SUPABASE_PUBLISHABLE_KEY` | APK staging (facultatif) |
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD` | signature Android, obligatoires |
 | `MAPS_API_KEY` | clé Maps Android restreinte (voir `docs/SETUP.md` §7 sexies) |
-| `GOOGLE_SERVICES_JSON_BASE64` | Firebase Android (facultatif : sans lui, pas de push) |
-| `GOOGLE_SERVICE_INFO_PLIST_BASE64` | Firebase iOS (facultatif) |
+| `GOOGLE_SERVICES_JSON_BASE64` | Firebase Android — **obligatoire** pour le workflow APK |
+| `STAGING_GOOGLE_SERVICES_JSON_BASE64` | Firebase de préproduction (projet distinct), facultatif |
+| `GOOGLE_SERVICE_INFO_PLIST_BASE64` | Firebase iOS — **obligatoire** pour l'archive TestFlight |
 | `IOS_TEAM_ID`, `IOS_DISTRIBUTION_CERT_P12_BASE64`, `IOS_DISTRIBUTION_CERT_PASSWORD`, `IOS_PROVISIONING_PROFILE_BASE64`, `IOS_KEYCHAIN_PASSWORD` | signature iOS |
 | `APPSTORE_CONNECT_KEY_ID`, `APPSTORE_CONNECT_ISSUER_ID`, `APPSTORE_CONNECT_KEY_P8` | envoi TestFlight |
 
@@ -45,8 +46,14 @@ deux builds au même code.
 
 1. Mettre à jour `version:` dans `pubspec.yaml` (partie sémantique uniquement).
 2. Lancer le workflow **APK** (déclenchement manuel). Il enchaîne : analyse, tests,
-   décodage des secrets, build `production`, build `staging`, dépôt des artefacts et
-   publication d'une *release* GitHub.
+   décodage des secrets, **validation de `google-services.json`** (paquet
+   `com.godepanne.app` obligatoire, JSON illisible = échec), build `production`,
+   **vérification de l'APK produit** (`FirebaseInitProvider`, `google_app_id`,
+   `POST_NOTIFICATIONS`, canal `missions`), build `staging` avec un Firebase distinct,
+   dépôt des artefacts et publication d'une *release* GitHub.
+   Le fichier Firebase est supprimé du runner en fin de job, même en cas d'échec.
+3. Avant de lancer ce workflow, exécuter `scripts/preflight-production.sh` : il vérifie
+   la configuration du binaire **et** l'état du backend distant.
 3. Récupérer `dist/Go-Depanne.aab` pour Play Console, `dist/Go-Depanne.apk` pour la
    distribution directe (site, WhatsApp).
 4. Sur Play Console : nouvelle version → téléverser l'`.aab` → notes de version →
@@ -58,7 +65,8 @@ deux builds au même code.
 
 `dist/Go-Depanne-staging.apk` ne s'installe pas par-dessus la version de production
 (package différent), ce qui permet de tester les deux en parallèle. Il n'est **jamais**
-publié sur un store.
+publié sur un store. Il exige `STAGING_GOOGLE_SERVICES_JSON_BASE64` : le workflow refuse
+d'utiliser le Firebase de production pour cet APK (contrôle sur `project_id`).
 
 ## iOS
 
@@ -69,15 +77,20 @@ publié sur un store.
 2. Certificat de distribution + profil App Store, exportés en `.p12`/`.mobileprovision`
    puis encodés en base64 dans les secrets.
 3. Clé APNs `.p8` téléversée dans Firebase (Cloud Messaging) — voir `NOTIFICATIONS.md`.
-4. `Runner.entitlements` fournit `aps-environment`, `Info.plist` déclare
-   `UIBackgroundModes = remote-notification`. La capability *Push Notifications* doit être
-   active sur l'App ID dans le portail Apple.
+4. `Runner.entitlements` (Release/Profile) fournit `aps-environment = production` et
+   `RunnerDebug.entitlements` (Debug) `aps-environment = development`. `Info.plist`
+   déclare `UIBackgroundModes = remote-notification`. La capability *Push Notifications*
+   doit être active sur l'App ID dans le portail Apple, et **deux profils** doivent
+   exister : développement (sandbox) et distribution (production).
 5. `PrivacyInfo.xcprivacy` présent (obligatoire), sinon l'envoi échoue avec
    `ITMS-91053/91056`.
 
 ### Procédure
 
-1. Workflow **iOS** (manuel) : vérification des secrets, signature, `flutter build ipa`,
+1. Workflow **iOS** (manuel) : vérification des secrets, **contrôle des entitlements
+   par configuration**, décodage et validation de `GoogleService-Info.plist` (bundle
+   `com.godepanne.app` obligatoire), signature, `flutter build ipa`, **vérification de
+   l'entitlement signé dans l'IPA** (`scripts/verify-apns-entitlement.sh <ipa> production`),
    envoi automatique sur TestFlight.
 2. TestFlight : tester sur **appareil physique** (push, localisation, caméra).
 3. App Store Connect : remplir les mentions, joindre les captures (masquer les prix dans

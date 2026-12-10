@@ -10,7 +10,8 @@ enum AppEnv {
   staging,
   production;
 
-  static const _compileTime = String.fromEnvironment('APP_ENV', defaultValue: '');
+  static const _compileTime =
+      String.fromEnvironment('APP_ENV', defaultValue: '');
 
   /// Lit `APP_ENV` tel que fourni par `--dart-define`.
   ///

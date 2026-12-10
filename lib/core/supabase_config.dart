@@ -56,17 +56,22 @@ class SupabaseConfig {
       return issues;
     }
     if (url.isEmpty) {
-      issues.add('SUPABASE_URL manque (--dart-define=SUPABASE_URL=https://<projet>.supabase.co).');
+      issues.add(
+          'SUPABASE_URL manque (--dart-define=SUPABASE_URL=https://<projet>.supabase.co).');
     } else if (!url.startsWith('https://')) {
       issues.add('SUPABASE_URL doit commencer par https:// (reçu : $url).');
     } else if (url.contains('REMPLACEZ')) {
-      issues.add('SUPABASE_URL contient encore une valeur d’exemple (REMPLACEZ).');
+      issues.add(
+          'SUPABASE_URL contient encore une valeur d’exemple (REMPLACEZ).');
     }
     if (publishableKey.isEmpty) {
-      issues.add('SUPABASE_PUBLISHABLE_KEY manque (clé « publishable » du projet).');
+      issues.add(
+          'SUPABASE_PUBLISHABLE_KEY manque (clé « publishable » du projet).');
     } else if (publishableKey.startsWith('REMPLACEZ')) {
-      issues.add('SUPABASE_PUBLISHABLE_KEY contient encore une valeur d’exemple.');
-    } else if (publishableKey.startsWith('sb_secret') || publishableKey.contains('service_role')) {
+      issues.add(
+          'SUPABASE_PUBLISHABLE_KEY contient encore une valeur d’exemple.');
+    } else if (publishableKey.startsWith('sb_secret') ||
+        publishableKey.contains('service_role')) {
       issues.add(
         'La clé fournie est une clé secrète (service_role). Elle ne doit jamais '
         'être embarquée dans l’application.',
@@ -83,7 +88,8 @@ class SupabaseConfig {
     final issues = problems();
     if (issues.isEmpty) return;
     if (!env.allowsLocalBackend) {
-      throw ConfigError('${issues.join('\n')}\n\nBuild ${env.name} interrompu.');
+      throw ConfigError(
+          '${issues.join('\n')}\n\nBuild ${env.name} interrompu.');
     }
   }
 
@@ -93,5 +99,6 @@ class SupabaseConfig {
       : '${publishableKey.substring(0, 8)}…${publishableKey.substring(publishableKey.length - 4)}';
 
   @override
-  String toString() => 'SupabaseConfig($url, env: ${env.name}, key: $maskedKey)';
+  String toString() =>
+      'SupabaseConfig($url, env: ${env.name}, key: $maskedKey)';
 }

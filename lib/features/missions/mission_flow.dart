@@ -21,7 +21,8 @@ import '../../shared/widgets/kit.dart';
 import '../payments/payment_flow.dart';
 
 class CreateMissionPage extends StatefulWidget {
-  const CreateMissionPage({super.key, required this.serviceId, this.technicianId});
+  const CreateMissionPage(
+      {super.key, required this.serviceId, this.technicianId});
 
   final String serviceId;
   final String? technicianId;
@@ -74,12 +75,15 @@ class _CreateMissionPageState extends State<CreateMissionPage> {
     final user = context.read<AuthProvider>().user;
     if (user == null) return;
     if (_description.text.trim().length < 8) {
-      showNotice(context, 'Décrivez le problème en au moins 8 caractères.', error: true);
+      showNotice(context, 'Décrivez le problème en au moins 8 caractères.',
+          error: true);
       return;
     }
     final location = context.read<LocationProvider>();
     if (!location.ready) {
-      showNotice(context, 'Autorisez la localisation avant d’envoyer la demande.', error: true);
+      showNotice(
+          context, 'Autorisez la localisation avant d’envoyer la demande.',
+          error: true);
       return;
     }
     setState(() => _loading = true);
@@ -91,7 +95,8 @@ class _CreateMissionPageState extends State<CreateMissionPage> {
         clientName: user.name,
         serviceType: _serviceId,
         description: _description.text,
-        address: _address.text.trim().isEmpty ? user.city : _address.text.trim(),
+        address:
+            _address.text.trim().isEmpty ? user.city : _address.text.trim(),
         city: location.city,
         lat: location.lat,
         lng: location.lng,
@@ -173,7 +178,8 @@ class _CreateMissionPageState extends State<CreateMissionPage> {
             onChanged: (value) => setState(() => _price = value.round()),
           ),
           const SizedBox(height: 8),
-          PrimaryButton(label: 'Envoyer la demande', loading: _loading, onPressed: _send),
+          PrimaryButton(
+              label: 'Envoyer la demande', loading: _loading, onPressed: _send),
         ],
       ),
     );
@@ -197,7 +203,8 @@ class MissionDetailPage extends StatelessWidget {
         return StreamBuilder(
           stream: context.read<MissionService>().watchOne(missionId),
           builder: (context, snap) {
-            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+            if (snap.connectionState == ConnectionState.waiting &&
+                !snap.hasData) {
               return const Scaffold(body: LoadingCenter());
             }
             final mission = snap.data;
@@ -206,7 +213,8 @@ class MissionDetailPage extends StatelessWidget {
                 appBar: AppBar(title: const Text('Mission')),
                 body: const EmptyState(
                   title: 'Mission introuvable',
-                  body: 'Elle n’existe plus, ou vous n’êtes pas autorisé à la voir.',
+                  body:
+                      'Elle n’existe plus, ou vous n’êtes pas autorisé à la voir.',
                 ),
               );
             }
@@ -253,7 +261,10 @@ class MissionDetailPage extends StatelessWidget {
                       const SizedBox(height: 14),
                       Text(
                         mission.description,
-                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.3),
+                        style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            height: 1.3),
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -262,13 +273,16 @@ class MissionDetailPage extends StatelessWidget {
                             : mission.displayAddress,
                         style: const TextStyle(color: AppColors.muted),
                       ),
-                      Text(formatWhen(mission.createdAt), style: const TextStyle(color: AppColors.muted, fontSize: 13)),
+                      Text(formatWhen(mission.createdAt),
+                          style: const TextStyle(
+                              color: AppColors.muted, fontSize: 13)),
                       const SizedBox(height: 14),
                       SoftCard(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Montant convenu', style: TextStyle(color: AppColors.muted)),
+                            const Text('Montant convenu',
+                                style: TextStyle(color: AppColors.muted)),
                             PriceLabel(mission.billablePrice, size: 28),
                             const SizedBox(height: 4),
                             Text(
@@ -282,22 +296,30 @@ class MissionDetailPage extends StatelessWidget {
                                   mission.commissionPaid
                                       ? 'Commission réglée.'
                                       : 'Payée en espèces · Commission ajoutée au solde dû du dépanneur.',
-                                  style: const TextStyle(color: AppColors.warning, fontWeight: FontWeight.w600, fontSize: 13),
+                                  style: const TextStyle(
+                                      color: AppColors.warning,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13),
                                 ),
                               ),
                           ],
                         ),
                       ),
                       if (isAssigned && mission.canCallClient)
-                        _Call(label: 'Appeler ${mission.clientName}', phone: mission.clientPhone!),
+                        _Call(
+                            label: 'Appeler ${mission.clientName}',
+                            phone: mission.clientPhone!),
                       if (mission.exactAddressVisible && mission.isActive)
                         _LocationShareCard(mission: mission),
-                      if (isClient && (mission.technicianPhone ?? '').isNotEmpty)
+                      if (isClient &&
+                          (mission.technicianPhone ?? '').isNotEmpty)
                         _Call(
-                          label: 'Appeler ${mission.technicianName ?? 'le technicien'}',
+                          label:
+                              'Appeler ${mission.technicianName ?? 'le technicien'}',
                           phone: mission.technicianPhone!,
                         ),
-                      if (mission.status != 'pending' && mission.technicianId != null) ...[
+                      if (mission.status != 'pending' &&
+                          mission.technicianId != null) ...[
                         const SizedBox(height: 10),
                         PrimaryButton(
                           label: 'Ouvrir la conversation',
@@ -305,7 +327,9 @@ class MissionDetailPage extends StatelessWidget {
                           icon: Icons.chat_bubble_outline,
                           onPressed: () => Navigator.push(
                             context,
-                            MaterialPageRoute(builder: (_) => ChatPage(missionId: mission.id)),
+                            MaterialPageRoute(
+                                builder: (_) =>
+                                    ChatPage(missionId: mission.id)),
                           ),
                         ),
                       ],
@@ -313,8 +337,11 @@ class MissionDetailPage extends StatelessWidget {
                           mission.status == 'pending' &&
                           (mission.technicianId == null || isAssigned))
                         _Respond(mission: mission),
-                      if (isAssigned && mission.isActive) _StatusActions(mission: mission),
-                      if (isClient && (mission.status == 'pending' || mission.status == 'accepted')) ...[
+                      if (isAssigned && mission.isActive)
+                        _StatusActions(mission: mission),
+                      if (isClient &&
+                          (mission.status == 'pending' ||
+                              mission.status == 'accepted')) ...[
                         const SizedBox(height: 10),
                         PrimaryButton(
                           label: 'Annuler la demande',
@@ -324,7 +351,8 @@ class MissionDetailPage extends StatelessWidget {
                       ],
                       if (mission.status == 'completed') ...[
                         const SizedBox(height: 10),
-                        if (mission.paymentStatus != 'paid' && mission.paymentStatus != 'cash') ...[
+                        if (mission.paymentStatus != 'paid' &&
+                            mission.paymentStatus != 'cash') ...[
                           if (isClient)
                             PrimaryButton(
                               label: 'Payer via SasPay (Mobile Money)',
@@ -376,7 +404,9 @@ class MissionDetailPage extends StatelessWidget {
                               secondary: true,
                               onPressed: () => Navigator.push(
                                 context,
-                                MaterialPageRoute(builder: (_) => RatingPage(missionId: mission.id)),
+                                MaterialPageRoute(
+                                    builder: (_) =>
+                                        RatingPage(missionId: mission.id)),
                               ),
                             ),
                           ),
@@ -393,14 +423,18 @@ class MissionDetailPage extends StatelessWidget {
                         StreamBuilder<List<MissionDispute>>(
                           stream: techService.watchMissionDisputes(mission.id),
                           builder: (context, dispSnap) {
-                            final disputes = dispSnap.data ?? const <MissionDispute>[];
-                            if (disputes.isEmpty) return const SizedBox.shrink();
+                            final disputes =
+                                dispSnap.data ?? const <MissionDispute>[];
+                            if (disputes.isEmpty)
+                              return const SizedBox.shrink();
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 const Text(
                                   'Litiges enregistrés',
-                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                                  style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700),
                                 ),
                                 const SizedBox(height: 8),
                                 for (final d in disputes)
@@ -408,28 +442,35 @@ class MissionDetailPage extends StatelessWidget {
                                     padding: const EdgeInsets.only(bottom: 8),
                                     child: SoftCard(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Row(
                                             children: [
                                               StatusPill(
                                                 label: d.statusLabel,
-                                                tone: d.isOpen ? 'warn' : 'good',
+                                                tone:
+                                                    d.isOpen ? 'warn' : 'good',
                                               ),
                                               const Spacer(),
                                               Text(
                                                 formatWhen(d.createdAt),
-                                                style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                                                style: const TextStyle(
+                                                    color: AppColors.muted,
+                                                    fontSize: 12),
                                               ),
                                             ],
                                           ),
                                           const SizedBox(height: 6),
                                           Text(d.reason),
-                                          if ((d.resolutionNote ?? '').isNotEmpty) ...[
+                                          if ((d.resolutionNote ?? '')
+                                              .isNotEmpty) ...[
                                             const SizedBox(height: 4),
                                             Text(
                                               'Décision : ${d.resolutionNote}',
-                                              style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                                              style: const TextStyle(
+                                                  color: AppColors.muted,
+                                                  fontSize: 13),
                                             ),
                                           ],
                                         ],
@@ -461,15 +502,22 @@ class MissionDetailPage extends StatelessWidget {
           'Cette action enregistre un règlement en espèces sur place et calcule la commission due.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Non')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirmer')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Non')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Confirmer')),
         ],
       ),
     );
     if (ok != true || !context.mounted) return;
     try {
-      await context.read<FunctionsClient>().call('declareCashPayment', {'missionId': id});
-      if (context.mounted) showNotice(context, 'Paiement en espèces enregistré.');
+      await context
+          .read<FunctionsClient>()
+          .call('declareCashPayment', {'missionId': id});
+      if (context.mounted)
+        showNotice(context, 'Paiement en espèces enregistré.');
     } catch (e) {
       if (context.mounted) showNotice(context, '$e', error: true);
     }
@@ -504,14 +552,19 @@ class MissionDetailPage extends StatelessWidget {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Envoyer')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Annuler')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Envoyer')),
         ],
       ),
     );
     if (ok == true && context.mounted) {
       try {
-        final claimed = int.tryParse(amountCtrl.text.replaceAll(RegExp(r'\D'), ''));
+        final claimed =
+            int.tryParse(amountCtrl.text.replaceAll(RegExp(r'\D'), ''));
         await context.read<FunctionsClient>().call('openCommissionDispute', {
           'missionId': mission.id,
           'reason': reason.text.trim(),
@@ -534,10 +587,16 @@ class MissionDetailPage extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Annuler la demande ?'),
-        content: TextField(controller: reason, decoration: const InputDecoration(labelText: 'Motif')),
+        content: TextField(
+            controller: reason,
+            decoration: const InputDecoration(labelText: 'Motif')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Non')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Annuler')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Non')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Annuler')),
         ],
       ),
     );
@@ -576,8 +635,11 @@ class _Call extends StatelessWidget {
           children: [
             const Icon(Icons.call_outlined, color: AppColors.emeraldDeep),
             const SizedBox(width: 10),
-            Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700))),
-            Text(displayPhone(phone), style: const TextStyle(color: AppColors.muted)),
+            Expanded(
+                child: Text(label,
+                    style: const TextStyle(fontWeight: FontWeight.w700))),
+            Text(displayPhone(phone),
+                style: const TextStyle(color: AppColors.muted)),
           ],
         ),
       ),
@@ -595,7 +657,8 @@ class _Respond extends StatefulWidget {
 }
 
 class _RespondState extends State<_Respond> {
-  late final _price = TextEditingController(text: '${widget.mission.indicativePrice}');
+  late final _price =
+      TextEditingController(text: '${widget.mission.indicativePrice}');
   bool _loading = false;
 
   @override
@@ -612,9 +675,11 @@ class _RespondState extends State<_Respond> {
         'missionId': widget.mission.id,
         'accept': accept,
         'agreedPrice':
-            int.tryParse(_price.text.replaceAll(RegExp(r'\D'), '')) ?? widget.mission.indicativePrice,
+            int.tryParse(_price.text.replaceAll(RegExp(r'\D'), '')) ??
+                widget.mission.indicativePrice,
       });
-      if (mounted) showNotice(context, accept ? 'Mission acceptée.' : 'Mission refusée.');
+      if (mounted)
+        showNotice(context, accept ? 'Mission acceptée.' : 'Mission refusée.');
     } catch (e) {
       if (mounted) showNotice(context, '$e', error: true);
     } finally {
@@ -631,10 +696,14 @@ class _RespondState extends State<_Respond> {
           TextField(
             controller: _price,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Prix confirmé (F CFA)'),
+            decoration:
+                const InputDecoration(labelText: 'Prix confirmé (F CFA)'),
           ),
           const SizedBox(height: 10),
-          PrimaryButton(label: 'Accepter', loading: _loading, onPressed: () => _respond(true)),
+          PrimaryButton(
+              label: 'Accepter',
+              loading: _loading,
+              onPressed: () => _respond(true)),
           const SizedBox(height: 8),
           PrimaryButton(
             label: 'Refuser',
@@ -655,7 +724,8 @@ class _StatusActions extends StatelessWidget {
   Future<void> _set(BuildContext context, String status) async {
     final functions = context.read<FunctionsClient>();
     try {
-      await functions.call('updateMissionStatus', {'missionId': mission.id, 'status': status});
+      await functions.call(
+          'updateMissionStatus', {'missionId': mission.id, 'status': status});
       if (context.mounted) showNotice(context, 'Statut mis à jour.');
     } catch (e) {
       if (context.mounted) showNotice(context, '$e', error: true);
@@ -673,7 +743,8 @@ class _StatusActions extends StatelessWidget {
     if (next == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 10),
-      child: PrimaryButton(label: next.$1, onPressed: () => _set(context, next.$2)),
+      child: PrimaryButton(
+          label: next.$1, onPressed: () => _set(context, next.$2)),
     );
   }
 }
@@ -704,7 +775,8 @@ class _ChatPageState extends State<ChatPage> {
     final missions = context.read<MissionService>();
     final body = _text.text;
     try {
-      await missions.sendMessage(missionId: widget.missionId, senderId: user.id, text: body);
+      await missions.sendMessage(
+          missionId: widget.missionId, senderId: user.id, text: body);
       _text.clear();
     } catch (e) {
       if (mounted) showNotice(context, '$e', error: true);
@@ -722,13 +794,16 @@ class _ChatPageState extends State<ChatPage> {
         children: [
           Expanded(
             child: StreamBuilder(
-              stream: context.read<MissionService>().watchMessages(widget.missionId),
+              stream: context
+                  .read<MissionService>()
+                  .watchMessages(widget.missionId),
               builder: (context, snap) {
                 final items = snap.data ?? const [];
                 if (items.isEmpty) {
                   return const EmptyState(
                     title: 'Aucun message',
-                    body: 'La conversation s’ouvre après l’acceptation de la mission.',
+                    body:
+                        'La conversation s’ouvre après l’acceptation de la mission.',
                     icon: Icons.chat_bubble_outline,
                   );
                 }
@@ -739,24 +814,32 @@ class _ChatPageState extends State<ChatPage> {
                     final message = items[index];
                     final mine = message.senderId == uid;
                     return Align(
-                      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                      alignment:
+                          mine ? Alignment.centerRight : Alignment.centerLeft,
                       child: Container(
                         margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
                         constraints: const BoxConstraints(maxWidth: 280),
                         decoration: BoxDecoration(
                           color: mine ? AppColors.night : AppColors.paper,
                           borderRadius: BorderRadius.circular(16),
-                          border: mine ? null : Border.all(color: AppColors.line),
+                          border:
+                              mine ? null : Border.all(color: AppColors.line),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(message.text, style: TextStyle(color: mine ? Colors.white : AppColors.ink)),
+                            Text(message.text,
+                                style: TextStyle(
+                                    color:
+                                        mine ? Colors.white : AppColors.ink)),
                             Text(
                               formatWhen(message.createdAt),
                               style: TextStyle(
-                                color: mine ? const Color(0xFFD5DEE8) : AppColors.muted,
+                                color: mine
+                                    ? const Color(0xFFD5DEE8)
+                                    : AppColors.muted,
                                 fontSize: 11,
                               ),
                             ),
@@ -777,13 +860,15 @@ class _ChatPageState extends State<ChatPage> {
                   Expanded(
                     child: TextField(
                       controller: _text,
-                      decoration: const InputDecoration(hintText: 'Écrire un message'),
+                      decoration:
+                          const InputDecoration(hintText: 'Écrire un message'),
                     ),
                   ),
                   const SizedBox(width: 8),
                   IconButton(
                     onPressed: _sending ? null : _send,
-                    icon: const Icon(Icons.send_rounded, color: AppColors.emeraldDeep),
+                    icon: const Icon(Icons.send_rounded,
+                        color: AppColors.emeraldDeep),
                   ),
                 ],
               ),
@@ -850,7 +935,9 @@ class _RatingPageState extends State<RatingPage> {
                 IconButton(
                   onPressed: () => setState(() => _stars = star),
                   icon: Icon(
-                    star <= _stars ? Icons.star_rounded : Icons.star_outline_rounded,
+                    star <= _stars
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
                     color: AppColors.emeraldDeep,
                   ),
                 ),
@@ -862,13 +949,13 @@ class _RatingPageState extends State<RatingPage> {
             decoration: const InputDecoration(labelText: 'Commentaire'),
           ),
           const SizedBox(height: 16),
-          PrimaryButton(label: 'Envoyer l’avis', loading: _loading, onPressed: _send),
+          PrimaryButton(
+              label: 'Envoyer l’avis', loading: _loading, onPressed: _send),
         ],
       ),
     );
   }
 }
-
 
 /// Consentement explicite au partage de position pendant une mission active.
 ///
@@ -898,12 +985,14 @@ class _LocationShareCard extends StatelessWidget {
             const Text(
               'La position n’est jamais transmise quand l’application est fermée, sauf si '
               'vous l’autorisez pendant cette mission. Vous pouvez couper à tout moment.',
-              style: TextStyle(color: AppColors.muted, fontSize: 13, height: 1.4),
+              style:
+                  TextStyle(color: AppColors.muted, fontSize: 13, height: 1.4),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: places.backgroundConsented,
-              title: const Text('Partager pendant la mission', style: TextStyle(fontSize: 14)),
+              title: const Text('Partager pendant la mission',
+                  style: TextStyle(fontSize: 14)),
               onChanged: uid == null
                   ? null
                   : (value) async {

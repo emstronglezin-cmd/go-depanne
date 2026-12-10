@@ -63,9 +63,20 @@ flutter build appbundle --release \
 | `SASPAY_BASE_URL` | les trois fonctions | `https://api.saspay.me/api/v1` (prod), sandbox en test |
 | `SASPAY_ENV` | les trois fonctions | `sandbox` ou `live` |
 | `PORTAL_ALLOWED_ORIGINS` | `create-portal-payment` | domaines du portail web, séparés par des virgules |
-| `FCM_SERVICE_ACCOUNT` | `dispatch-push` | Firebase → Paramètres du projet → Comptes de service → **Générer une clé privée** (JSON complet, sur une ligne) |
-| `PUSH_WEBHOOK_SECRET` | `dispatch-push` | valeur choisie, reportée dans le webhook de base |
-| `ALERT_WEBHOOK_URL` | fonctions de paiement | URL Slack/Discord/HTTP pour les alertes d'échec |
+| `FCM_SERVICE_ACCOUNT_JSON` | `dispatch-push` | Firebase → Paramètres du projet → Comptes de service → **Générer une clé privée** (JSON complet, sur une ligne) |
+| `PUSH_WEBHOOK_SECRET` | `dispatch-push` | valeur choisie, reportée dans `app.settings.push_webhook_secret` |
+| `ALERT_WEBHOOK_URL` | fonctions de paiement et de push | URL Slack/Discord/HTTP pour les alertes d'échec |
+| `CLEANUP_CRON_SECRET` | `cleanup-orphan-files` | valeur choisie, reportée dans `app.settings.cleanup_secret` |
+| `HEALTH_REPORT_SECRET` | `health-report` | valeur choisie ; sans elle, la fonction refuse de répondre (403) |
+| `PORTAL_ORIGIN` | `create-portal-payment` | origine exacte de l'espace web (pas de joker) |
+
+Les fonctions Edge déployées attendues sont : `dispatch-push`, `create-saspay-payment`,
+`verify-saspay-payment`, `saspay-webhook`, `confirm-saspay-otp`, `create-portal-payment`,
+`delete-account`, `cleanup-orphan-files`, `admin-ops`, `health-report` (et
+`list-payment-networks`). `create-portal-payment` et `cleanup-orphan-files` **ne sont pas
+encore déployées** : voir le rapport de la dernière vérification de déploiement.
+
+Contrôle automatique de cet ensemble : `scripts/preflight-production.sh`.
 
 `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY` sont fournis automatiquement par Supabase aux
 fonctions Edge : ne pas les redéclarer.
@@ -91,15 +102,18 @@ dans une migration versionnée : voir §7.
 | `ANDROID_KEYSTORE_BASE64` | `apk.yml`, `release.yml` | keystore `.jks` en base64 |
 | `ANDROID_KEYSTORE_PASSWORD` | idem | mot de passe du keystore |
 | `ANDROID_KEY_PASSWORD` | idem | mot de passe de la clé |
-| `GOOGLE_SERVICES_JSON_BASE64` | `release.yml` | `google-services.json` encodé (voir §5) |
-| `GOOGLE_SERVICE_INFO_PLIST_BASE64` | `release.yml` | `GoogleService-Info.plist` encodé |
+| `GOOGLE_SERVICES_JSON_BASE64` | `apk.yml` (**obligatoire**) | `google-services.json` encodé (voir §5) |
+| `STAGING_GOOGLE_SERVICES_JSON_BASE64` | `apk.yml` (facultatif) | Firebase **distinct** pour `com.godepanne.app.staging` |
+| `GOOGLE_SERVICE_INFO_PLIST_BASE64` | `ios.yml` (**obligatoire** pour TestFlight) | `GoogleService-Info.plist` encodé |
+| `STAGING_SUPABASE_URL`, `STAGING_SUPABASE_PUBLISHABLE_KEY` | `apk.yml`, `backend-smoke.yml` | projet de préproduction |
+| `STAGING_TEST_EMAIL`, `STAGING_TEST_PASSWORD`, `STAGING_TEST_OTHER_EMAIL`, `STAGING_TEST_OTHER_PASSWORD` | `backend-smoke.yml` | deux comptes de test réels sur la préproduction |
 | `IOS_TEAM_ID` | `ios.yml` | Team ID Apple |
 | `IOS_DISTRIBUTION_CERT_P12_BASE64` | `ios.yml` | certificat Apple Distribution |
 | `IOS_DISTRIBUTION_CERT_PASSWORD` | `ios.yml` | mot de passe du `.p12` |
 | `IOS_PROVISIONING_PROFILE_BASE64` | `ios.yml` | profil App Store |
 | `IOS_KEYCHAIN_PASSWORD` | `ios.yml` | mot de passe du trousseau temporaire |
 | `APPSTORE_CONNECT_KEY_ID` / `_ISSUER_ID` / `_KEY_P8` | `ios.yml` | clé API App Store Connect |
-| `SUPABASE_TEST_EMAIL` / `SUPABASE_TEST_PASSWORD` | `ci.yml` | compte de test pour les tests d'intégration (facultatif) |
+| `SUPABASE_TEST_EMAIL` / `SUPABASE_TEST_PASSWORD` | tests d'intégration manuels (`flutter test test/integration --tags integration`) | compte de test |
 
 ## 5. Firebase (notifications)
 
@@ -113,9 +127,16 @@ dans une migration versionnée : voir §7.
      `GOOGLE_SERVICES_JSON_BASE64`. Le workflow le décode au build.
 4. Cloud Messaging → l'API doit être activée (elle l'est par défaut).
 
-Sans ce fichier, le build Android reste possible : le plugin Google Services est appliqué
-conditionnellement et `Firebase.initializeApp` échoue proprement (l'app fonctionne, sans
-push). C'est ce qui permet à un contributeur de compiler sans les secrets.
+**Le workflow APK refuse désormais de construire un APK de production sans ce fichier.** Il
+vérifie ensuite dans l'APK produit la présence de `FirebaseInitProvider`, de la ressource
+`google_app_id`, de la permission `POST_NOTIFICATIONS` et du canal `missions`
+(`scripts/verify-apk-firebase.sh`). Un `flutter build apk` lancé à la main sans le fichier
+reste possible : l'application démarre, les notifications push sont simplement inactives.
+
+Préproduction : le fichier doit venir d'un **projet Firebase distinct**, déclarant le
+paquet `com.godepanne.app.staging`. Le workflow refuse explicitement un
+`google-services.json` qui pointe sur le projet de production
+(`STAGING_GOOGLE_SERVICES_JSON_BASE64`).
 
 ### iOS
 
@@ -127,9 +148,28 @@ push). C'est ce qui permet à un contributeur de compiler sans les secrets.
    Messaging → Configuration de l'application iOS* avec le **Team ID**, le **Key ID** et le
    `.p8`.
 4. Xcode : target Runner → *Signing & Capabilities* → **Push Notifications** et
-   **Background Modes → Remote notifications** (l'entitlement `aps-environment` est fourni
-   par `ios/Runner/Runner.entitlements`).
-5. Test sur un **appareil physique** (le simulateur ne reçoit pas de push).
+   **Background Modes → Remote notifications**.
+5. **Entitlements par configuration** — ne pas remettre `production` partout :
+   - Debug → `ios/Runner/RunnerDebug.entitlements`, `aps-environment = development` ;
+   - Release et Profile → `ios/Runner/Runner.entitlements`, `aps-environment = production`.
+   Un build de test signé « production » n'obtient qu'un jeton de production que Firebase
+   tente de joindre en sandbox : aucune notification n'arrive. Les deux fichiers sont
+   contrôlés par `scripts/verify-apns-entitlement-config.sh` (CI) et, sur l'artefact
+   signé, par `scripts/verify-apns-entitlement.sh`.
+6. **Cycle UIScene** : `ios/Runner/AppDelegate.swift` appelle
+   `FLTFirebaseMessagingPlugin.configureNotificationCenterDelegate()` dans
+   `didFinishLaunchingWithOptions`, **avant** le retour vers `super`. Apple exige qu'un
+   délégué de centre de notifications soit assigné avant la fin du lancement, et le cycle
+   UIScene enregistre les plugins Flutter plus tard. Ne pas confondre avec le SDK natif
+   `Messaging` (FirebaseMessaging) : c'est bien `FLTFirebaseMessagingPlugin` (module Swift
+   `firebase_messaging`) qui fournit cette méthode, disponible depuis la version 16.5.
+   `FirebaseApp.configure()` reste appelé **une seule fois**, après vérification que
+   `FirebaseApp.app()` est nul.
+7. `GoogleService-Info.plist` reste **facultatif en compilation non signée** (CI) mais
+   **obligatoire pour une archive de production signée** : le job TestFlight échoue sans
+   lui, et vérifie ensuite sa présence dans l'IPA.
+8. Test sur un **appareil physique** (le simulateur ne reçoit pas de push) : tap sur une
+   notification avec l'application **fermée**, en **arrière-plan** et **ouverte**.
 
 ### Envoi effectif (côté serveur)
 
@@ -139,10 +179,23 @@ trigger sur `notifications`. Il ne reste qu'à faire tourner le dépileur : voir
 ordonnanceur externe avec `x-push-secret`). `dispatch-push` envoie vers **Android et iOS**,
 invalide les jetons refusés par FCM et journalise dans `push_attempts` / `ops_alerts`.
 
+### Identifiants envoyés (FID)
+
+Depuis `firebase_messaging` 17, `getToken()` / `onTokenRefresh()` / `deleteToken()` sont
+dépréciés au profit de `register()` / `onRegistered` / `unregister()`, qui renvoient un
+**Firebase Installation ID (FID)**. L'application enregistre ce FID dans
+`device_tokens.token` avec `token_kind = 'fid'`, et `dispatch-push` l'envoie dans le champ
+`message.fid` de l'API FCM HTTP v1. Les lignes plus anciennes
+(`token_kind = 'registration_token'`) continuent d'être envoyées via `message.token` :
+aucun appareil n'est perdu au déploiement.
+
+Migration correspondante : `supabase/migrations/20261210120000_push_fid.sql`.
+
 ### Procédure de test manuel
 
 1. Se connecter sur l'appareil, accepter les notifications.
-2. Vérifier dans Supabase : `select platform, device_model from device_tokens;`
+2. Vérifier dans Supabase :
+   `select platform, token_kind, device_model from device_tokens;`
 3. Fermer complètement l'app, créer une mission depuis un autre compte.
 4. La notification doit arriver app fermée (au plus une minute) ; le tap ouvre la mission.
 
@@ -252,6 +305,9 @@ Secret `CLEANUP_CRON_SECRET` à définir dans les secrets Edge **et** dans
 `app.settings.cleanup_secret`.
 
 Vérification manuelle : `select * from storage_cleanup_log order by run_at desc limit 5;`
+
+La fonction tourne sous `verify_jwt: false` mais **refuse tout appel** sans
+`x-cron-secret` valide ou sans session administrateur (401/403).
 
 ## 7 sexies. Clé Google Maps restreinte
 

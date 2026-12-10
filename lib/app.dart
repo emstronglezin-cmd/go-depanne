@@ -99,7 +99,8 @@ class _GoDepanneAppState extends State<GoDepanneApp> {
                 onPressed: () {
                   _navigatorKey.currentState?.push(
                     MaterialPageRoute(
-                      builder: (_) => MissionDetailPage(missionId: notice.missionId!),
+                      builder: (_) =>
+                          MissionDetailPage(missionId: notice.missionId!),
                     ),
                   );
                 },
@@ -116,7 +117,8 @@ class _GoDepanneAppState extends State<GoDepanneApp> {
       title: 'Go Dépanne',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: const ServerGate(child: LocationLifecycleGuard(child: SessionGate())),
+      home:
+          const ServerGate(child: LocationLifecycleGuard(child: SessionGate())),
     );
   }
 }
@@ -152,9 +154,11 @@ class SessionGate extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     if (auth.loading) {
-      return const Scaffold(backgroundColor: AppColors.night, body: LoadingCenter());
+      return const Scaffold(
+          backgroundColor: AppColors.night, body: LoadingCenter());
     }
-    if (auth.user == null && auth.needsProfile) return const CompleteProfilePage();
+    if (auth.user == null && auth.needsProfile)
+      return const CompleteProfilePage();
     final user = auth.user;
     if (user == null) return const WelcomePage();
     if (user.blocked) return const _BlockedPage();
@@ -195,7 +199,8 @@ class _BlockedPage extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.block_rounded, size: 48, color: AppColors.danger),
+              const Icon(Icons.block_rounded,
+                  size: 48, color: AppColors.danger),
               const SizedBox(height: 16),
               const Text(
                 'Compte suspendu',

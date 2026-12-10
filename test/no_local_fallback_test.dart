@@ -39,7 +39,8 @@ void main() {
     expect(LocalBackendScope.isInstalled, isFalse);
   });
 
-  test('FunctionsClient lève au lieu de retourner des données locales', () async {
+  test('FunctionsClient lève au lieu de retourner des données locales',
+      () async {
     final client = FunctionsClient();
     for (final operation in SensitiveOperations.blocked) {
       await expectLater(
@@ -72,7 +73,8 @@ void main() {
     await expectLater(
       tech.setAvailability('uid', true),
       throwsA(isA<AppException>()),
-      reason: 'un dépanneur hors ligne ne doit pas croire sa disponibilité enregistrée',
+      reason:
+          'un dépanneur hors ligne ne doit pas croire sa disponibilité enregistrée',
     );
     expect(admin, isNotNull);
   });
@@ -110,7 +112,8 @@ void main() {
       queue.enqueue(kind: PendingActionKind.locationPing, operation: 'ping');
     }
     expect(
-      () => queue.enqueue(kind: PendingActionKind.locationPing, operation: 'ping'),
+      () => queue.enqueue(
+          kind: PendingActionKind.locationPing, operation: 'ping'),
       throwsA(isA<StateError>()),
     );
   });

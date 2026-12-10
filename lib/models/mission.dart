@@ -84,36 +84,48 @@ class Mission {
     return Mission(
       id: id ?? data['id'] as String? ?? '',
       clientId: (data['client_id'] ?? data['clientId']) as String? ?? '',
-      clientName: (data['client_name'] ?? data['clientName']) as String? ?? 'Client',
+      clientName:
+          (data['client_name'] ?? data['clientName']) as String? ?? 'Client',
       technicianId: (data['technician_id'] ?? data['technicianId']) as String?,
-      technicianName: (data['technician_name'] ?? data['technicianName']) as String?,
-      serviceType: (data['service_type'] ?? data['serviceType']) as String? ?? 'autres',
+      technicianName:
+          (data['technician_name'] ?? data['technicianName']) as String?,
+      serviceType:
+          (data['service_type'] ?? data['serviceType']) as String? ?? 'autres',
       description: data['description'] as String? ?? '',
       address: data['address'] as String? ?? '',
       city: data['city'] as String? ?? 'Ouagadougou',
       lat: doubleOf(data['lat']) ?? 0,
       lng: doubleOf(data['lng']) ?? 0,
       photoUrl: (data['photo_url'] ?? data['photoUrl']) as String?,
-      indicativePrice: intOf(data['indicative_price'] ?? data['indicativePrice']),
+      indicativePrice:
+          intOf(data['indicative_price'] ?? data['indicativePrice']),
       agreedPrice: (data['agreed_price'] ?? data['agreedPrice']) == null
           ? null
           : intOf(data['agreed_price'] ?? data['agreedPrice']),
       status: data['status'] as String? ?? 'pending',
-      paymentStatus: (data['payment_status'] ?? data['paymentStatus']) as String? ?? 'unpaid',
-      paymentMethod: (data['payment_method'] ?? data['paymentMethod']) as String? ?? 'none',
-      commissionAmount: intOf(data['commission_amount'] ?? data['commissionAmount']),
+      paymentStatus:
+          (data['payment_status'] ?? data['paymentStatus']) as String? ??
+              'unpaid',
+      paymentMethod:
+          (data['payment_method'] ?? data['paymentMethod']) as String? ??
+              'none',
+      commissionAmount:
+          intOf(data['commission_amount'] ?? data['commissionAmount']),
       commissionPaid: boolOf(data['commission_paid'] ?? data['commissionPaid']),
       clientPhone: (data['client_phone'] ?? data['clientPhone']) as String?,
-      technicianPhone: (data['technician_phone'] ?? data['technicianPhone']) as String?,
+      technicianPhone:
+          (data['technician_phone'] ?? data['technicianPhone']) as String?,
       rating: (data['rating'] == null) ? null : intOf(data['rating']),
       review: data['review'] as String?,
       cancelReason: (data['cancel_reason'] ?? data['cancelReason']) as String?,
-      payoutStatus: (data['payout_status'] ?? data['payoutStatus']) as String? ?? 'none',
+      payoutStatus:
+          (data['payout_status'] ?? data['payoutStatus']) as String? ?? 'none',
       createdAt: dateOf(data['created_at'] ?? data['createdAt']),
       updatedAt: dateOf(data['updated_at'] ?? data['updatedAt']),
       publicLat: doubleOf(data['public_lat'] ?? data['publicLat']),
       publicLng: doubleOf(data['public_lng'] ?? data['publicLng']),
-      addressVisible: (data['address_visible'] ?? data['addressVisible']) as String?,
+      addressVisible:
+          (data['address_visible'] ?? data['addressVisible']) as String?,
       exactAddressVisible: _exactVisibility(data),
     );
   }
@@ -123,7 +135,8 @@ class Mission {
     if (exactAddressVisible) {
       return address.isNotEmpty ? address : city;
     }
-    if (addressVisible != null && addressVisible!.isNotEmpty) return addressVisible!;
+    if (addressVisible != null && addressVisible!.isNotEmpty)
+      return addressVisible!;
     return 'Position approximative · $city';
   }
 
@@ -168,7 +181,8 @@ class Mission {
       );
 
   /// Téléphone du client : réservé au dépanneur affecté pendant la mission.
-  bool get canCallClient => exactAddressVisible && (clientPhone ?? '').isNotEmpty;
+  bool get canCallClient =>
+      exactAddressVisible && (clientPhone ?? '').isNotEmpty;
 }
 
 /// Décide si l'adresse exacte peut être affichée à partir d'une ligne reçue.
@@ -179,7 +193,8 @@ class Mission {
 bool _exactVisibility(Map<String, dynamic> data) {
   final status = (data['status'] as String?) ?? 'pending';
   final hasTech = (data['technician_id'] ?? data['technicianId']) != null;
-  final ongoing = status == 'accepted' || status == 'en_route' || status == 'in_progress';
+  final ongoing =
+      status == 'accepted' || status == 'en_route' || status == 'in_progress';
   final explicit = data['address_visible'];
   if (explicit is String && explicit.isNotEmpty) return true;
   return hasTech && ongoing;

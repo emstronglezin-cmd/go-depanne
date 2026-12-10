@@ -54,7 +54,8 @@ class LocalBackendScope {
   /// Bascule de test : force l'environnement et l'état du magasin local.
   ///
   /// Réservé aux tests (`@visibleForTesting`) : aucune UI ne l'appelle.
-  static void debugConfigure({required AppEnv environment, bool localBackend = false}) {
+  static void debugConfigure(
+      {required AppEnv environment, bool localBackend = false}) {
     env = environment;
     _testing = localBackend;
     _store = null;

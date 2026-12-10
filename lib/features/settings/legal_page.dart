@@ -34,14 +34,16 @@ class LegalPage extends StatelessWidget {
                   children: [
                     Text(
                       'CGU Go Dépanne · Version ${s.cguVersion}',
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 16),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       auth.user?.cguVersionAccepted == s.cguVersion
                           ? 'Vous avez accepté cette version des conditions.'
                           : 'Ces conditions encadrent l’utilisation de Go Dépanne au Burkina Faso.',
-                      style: const TextStyle(color: AppColors.muted, height: 1.4),
+                      style:
+                          const TextStyle(color: AppColors.muted, height: 1.4),
                     ),
                   ],
                 ),
@@ -107,7 +109,8 @@ class _CguConsentGateState extends State<CguConsentGate> {
 
   Future<void> _accept() async {
     if (!_checked) {
-      showNotice(context, 'Cochez la case pour confirmer votre accord.', error: true);
+      showNotice(context, 'Cochez la case pour confirmer votre accord.',
+          error: true);
       return;
     }
     setState(() => _busy = true);
@@ -196,11 +199,14 @@ class _Block extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          Text(title,
+              style:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
           Text(body, style: const TextStyle(height: 1.45)),
           const SizedBox(height: 4),
-          const Text(AppConfig.supportEmail, style: TextStyle(color: AppColors.muted, fontSize: 12)),
+          const Text(AppConfig.supportEmail,
+              style: TextStyle(color: AppColors.muted, fontSize: 12)),
         ],
       ),
     );

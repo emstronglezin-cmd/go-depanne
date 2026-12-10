@@ -143,7 +143,8 @@ class FunctionsClient {
     }
   }
 
-  Future<Map<String, dynamic>> _rpc(String name, Map<String, dynamic> params) async {
+  Future<Map<String, dynamic>> _rpc(
+      String name, Map<String, dynamic> params) async {
     final raw = await _db.rpc(name, params: params);
     if (raw is Map) {
       return raw.map((key, value) => MapEntry(key.toString(), value));
@@ -151,11 +152,13 @@ class FunctionsClient {
     return {'ok': true, 'data': raw};
   }
 
-  Future<Map<String, dynamic>> _function(String name, Map<String, dynamic> body) async {
+  Future<Map<String, dynamic>> _function(
+      String name, Map<String, dynamic> body) async {
     final response = await _db.functions.invoke(name, body: body);
     final data = response.data;
     if (response.status >= 400) {
-      throw AppException(_bodyMessage(data) ?? 'Opération impossible pour le moment.');
+      throw AppException(
+          _bodyMessage(data) ?? 'Opération impossible pour le moment.');
     }
     if (data is Map) {
       return data.map((key, value) => MapEntry(key.toString(), value));
@@ -165,11 +168,15 @@ class FunctionsClient {
 
   String _functionMessage(FunctionException error) {
     final details = error.details;
-    return _bodyMessage(details) ?? error.reasonPhrase ?? 'Opération impossible pour le moment.';
+    return _bodyMessage(details) ??
+        error.reasonPhrase ??
+        'Opération impossible pour le moment.';
   }
 
   String? _bodyMessage(dynamic data) {
-    if (data is Map && data['message'] is String && (data['message'] as String).isNotEmpty) {
+    if (data is Map &&
+        data['message'] is String &&
+        (data['message'] as String).isNotEmpty) {
       return data['message'] as String;
     }
     if (data is String && data.isNotEmpty) return data;

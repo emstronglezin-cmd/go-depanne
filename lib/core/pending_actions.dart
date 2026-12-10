@@ -18,7 +18,8 @@ enum PendingActionKind {
 
   bool get isSensitive => false;
 
-  static PendingActionKind parse(String raw) => PendingActionKind.values.firstWhere(
+  static PendingActionKind parse(String raw) =>
+      PendingActionKind.values.firstWhere(
         (kind) => kind.name == raw,
         orElse: () => PendingActionKind.other,
       );
@@ -88,8 +89,9 @@ class PendingAction {
         kind: PendingActionKind.parse(json['kind'] as String? ?? 'other'),
         operation: json['operation'] as String,
         payload: Map<String, dynamic>.from(json['payload'] as Map? ?? const {}),
-        createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '')?.toUtc() ??
-            DateTime.now().toUtc(),
+        createdAt:
+            DateTime.tryParse(json['createdAt'] as String? ?? '')?.toUtc() ??
+                DateTime.now().toUtc(),
         attempts: (json['attempts'] as num?)?.toInt() ?? 0,
         lastError: json['lastError'] as String?,
       );
@@ -133,9 +135,8 @@ class PendingActionsQueue extends ChangeNotifier {
       if (decoded is List) {
         _items
           ..clear()
-          ..addAll(decoded
-              .whereType<Map>()
-              .map((item) => PendingAction.fromJson(Map<String, dynamic>.from(item))));
+          ..addAll(decoded.whereType<Map>().map((item) =>
+              PendingAction.fromJson(Map<String, dynamic>.from(item))));
       }
     } catch (_) {
       _items.clear();
@@ -157,7 +158,8 @@ class PendingActionsQueue extends ChangeNotifier {
       );
     }
     if (_items.length >= maxEntries) {
-      throw StateError('Trop d’actions en attente. Reconnectez-vous pour les envoyer.');
+      throw StateError(
+          'Trop d’actions en attente. Reconnectez-vous pour les envoyer.');
     }
     final action = PendingAction(
       id: 'local-${DateTime.now().microsecondsSinceEpoch}-${_seq++}',

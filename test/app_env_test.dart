@@ -37,7 +37,8 @@ void main() {
       expect(config.isConfigured, isFalse);
       final problems = config.problems();
       expect(problems, hasLength(1));
-      expect(problems.first, contains('SUPABASE_URL et SUPABASE_PUBLISHABLE_KEY'));
+      expect(
+          problems.first, contains('SUPABASE_URL et SUPABASE_PUBLISHABLE_KEY'));
     });
 
     test('refuse une URL non https', () {
@@ -73,7 +74,8 @@ void main() {
       expect(() => config.validate(), throwsA(isA<ConfigError>()));
     });
 
-    test('en développement, validate() tolère une configuration incomplète', () {
+    test('en développement, validate() tolère une configuration incomplète',
+        () {
       const config = SupabaseConfig(
         url: '',
         publishableKey: '',

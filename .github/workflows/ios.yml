@@ -54,6 +54,11 @@ jobs:
       - name: Tests
         run: flutter test
 
+      - name: Entitlements APNs déclarés par configuration
+        run: |
+          set -euo pipefail
+          ./scripts/verify-apns-entitlement-config.sh
+
       - name: Compilation iOS sans signature
         run: |
           set -euo pipefail
@@ -137,18 +142,21 @@ jobs:
           set -euo pipefail
           ./scripts/ios_configure_signing.sh --team "$TEAM_ID"
 
-      - name: Firebase iOS (facultatif, jamais commité)
+      - name: Firebase iOS (obligatoire pour une archive de production)
         if: steps.secrets.outputs.pret == 'true'
         env:
           GOOGLE_SERVICE_INFO_PLIST_BASE64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
         run: |
           set -euo pipefail
           if [ -z "${GOOGLE_SERVICE_INFO_PLIST_BASE64:-}" ]; then
-            echo "::warning::GOOGLE_SERVICE_INFO_PLIST_BASE64 absent : archive sans notifications push."
-            exit 0
+            echo "::error::Secret GOOGLE_SERVICE_INFO_PLIST_BASE64 manquant : une archive de production sans Firebase ne reçoit aucune notification push."
+            exit 1
           fi
-          echo "${GOOGLE_SERVICE_INFO_PLIST_BASE64}" | base64 -d > ios/Runner/GoogleService-Info.plist
+          umask 077
+          printf '%s' "${GOOGLE_SERVICE_INFO_PLIST_BASE64}" | base64 -d > ios/Runner/GoogleService-Info.plist
           plutil -lint ios/Runner/GoogleService-Info.plist
+          python3 scripts/verify-google-service-info.py \
+            ios/Runner/GoogleService-Info.plist --bundle-id com.godepanne.app
 
       - name: Dépendances
         if: steps.secrets.outputs.pret == 'true'
@@ -185,6 +193,11 @@ jobs:
             --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY}" \
             --dart-define=MAPS_API_KEY="${MAPS_API_KEY:-}"
           ls -lh build/ios/ipa
+          IPA=$(ls build/ios/ipa/*.ipa | head -1)
+          # Ce qui compte est la valeur SIGNÉE, pas le fichier du dépôt.
+          scripts/verify-apns-entitlement.sh "$IPA" production
+          unzip -l "$IPA" | grep -q "GoogleService-Info.plist" \
+            || { echo "::error::GoogleService-Info.plist absent de l'IPA : Firebase ne démarrera pas."; exit 1; }
 
       - name: Envoyer sur TestFlight
         if: steps.secrets.outputs.pret == 'true'
@@ -201,3 +214,7 @@ jobs:
         if: always()
         run: |
           security delete-keychain build-ci.keychain-db 2>/dev/null || true
+
+      - name: Nettoyer les fichiers de configuration
+        if: always()
+        run: rm -f ios/Runner/GoogleService-Info.plist

@@ -136,17 +136,15 @@ class LocalStore {
 
   MonetizationSettings settings() => _settings;
 
-  List<KycReviewEntry> kycReviews(String uid) => _kycReviews
-      .where((r) => r.technicianId == uid)
-      .toList()
-    ..sort((a, b) => (b.createdAt ?? DateTime(2000))
-        .compareTo(a.createdAt ?? DateTime(2000)));
+  List<KycReviewEntry> kycReviews(String uid) =>
+      _kycReviews.where((r) => r.technicianId == uid).toList()
+        ..sort((a, b) => (b.createdAt ?? DateTime(2000))
+            .compareTo(a.createdAt ?? DateTime(2000)));
 
-  List<TechnicianEntitlement> entitlements(String uid) => _entitlements
-      .where((e) => e.technicianId == uid)
-      .toList()
-    ..sort((a, b) => (b.createdAt ?? DateTime(2000))
-        .compareTo(a.createdAt ?? DateTime(2000)));
+  List<TechnicianEntitlement> entitlements(String uid) =>
+      _entitlements.where((e) => e.technicianId == uid).toList()
+        ..sort((a, b) => (b.createdAt ?? DateTime(2000))
+            .compareTo(a.createdAt ?? DateTime(2000)));
 
   List<FinancialLedgerEntry> ledger({String? technicianId}) => _ledger
       .where((e) => technicianId == null || e.technicianId == technicianId)
@@ -390,7 +388,8 @@ class LocalStore {
     }
     final t = _technicians[uid];
     if (t != null) {
-      _technicians[uid] = _copyTech(t, lat: lat, lng: lng, city: city ?? t.city);
+      _technicians[uid] =
+          _copyTech(t, lat: lat, lng: lng, city: city ?? t.city);
     }
     _emit();
   }
@@ -419,10 +418,10 @@ class LocalStore {
       city: patch['city'] as String?,
       photoUrl: patch['photoUrl'] as String?,
       verified: nextVerified,
-      verificationStatus: patch['verified'] == true &&
-              t.verificationStatus != 'approved'
-          ? 'approved'
-          : null,
+      verificationStatus:
+          patch['verified'] == true && t.verificationStatus != 'approved'
+              ? 'approved'
+              : null,
       available: nextAvailable,
       zoneRadiusKm: (patch['zoneRadiusKm'] as num?)?.toDouble(),
       lat: (patch['lat'] as num?)?.toDouble(),

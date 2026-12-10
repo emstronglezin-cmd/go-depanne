@@ -12,14 +12,51 @@ Uint8List _jpegWithExif() {
     0x4D, 0x4D, 0x00, 0x2A, // en-tête TIFF
     0x00, 0x00, 0x00, 0x08,
     0x00, 0x01, // 1 entrée IFD
-    0x88, 0x25, 0x00, 0x04, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x1A, // GPS IFD
+    0x88, 0x25, 0x00, 0x04, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+    0x1A, // GPS IFD
   ];
-  final app1 = <int>[0xFF, 0xE1, ((exifPayload.length + 2) >> 8) & 0xFF, (exifPayload.length + 2) & 0xFF, ...exifPayload];
+  final app1 = <int>[
+    0xFF,
+    0xE1,
+    ((exifPayload.length + 2) >> 8) & 0xFF,
+    (exifPayload.length + 2) & 0xFF,
+    ...exifPayload
+  ];
   final app0 = <int>[
-    0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01,
-    0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00,
+    0xFF,
+    0xE0,
+    0x00,
+    0x10,
+    0x4A,
+    0x46,
+    0x49,
+    0x46,
+    0x00,
+    0x01,
+    0x01,
+    0x00,
+    0x00,
+    0x01,
+    0x00,
+    0x01,
+    0x00,
+    0x00,
   ];
-  final sof = <int>[0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x10, 0x00, 0x10, 0x01, 0x01, 0x11, 0x00];
+  final sof = <int>[
+    0xFF,
+    0xC0,
+    0x00,
+    0x0B,
+    0x08,
+    0x00,
+    0x10,
+    0x00,
+    0x10,
+    0x01,
+    0x01,
+    0x11,
+    0x00
+  ];
   final sos = <int>[0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00];
   final pixels = List<int>.generate(64, (i) => i % 251);
   return Uint8List.fromList([
@@ -76,7 +113,8 @@ void main() {
       }
       expect(hasApp1, isFalse, reason: 'aucun segment EXIF ne doit subsister');
       expect(cleaned.length, lessThan(source.length));
-      expect(cleaned.sublist(cleaned.length - 2), [0xFF, 0xD9], reason: 'EOI conservé');
+      expect(cleaned.sublist(cleaned.length - 2), [0xFF, 0xD9],
+          reason: 'EOI conservé');
     });
 
     test('le marqueur GPS IsoBuster du texte EXIF a disparu', () {
@@ -97,13 +135,24 @@ void main() {
 
   group('Politique de fichiers', () {
     test('refuse SVG, HTML et exécutables par extension', () {
-      for (final name in const ['photo.svg', 'page.html', 'virus.exe', 'archive.zip', 'doc.pdf']) {
+      for (final name in const [
+        'photo.svg',
+        'page.html',
+        'virus.exe',
+        'archive.zip',
+        'doc.pdf'
+      ]) {
         expect(UploadPolicy.isRejectedName(name), isTrue, reason: name);
       }
     });
 
     test('accepte les formats photo attendus', () {
-      for (final name in const ['panne.jpg', 'panne.JPEG', 'capture.png', 'photo.webp']) {
+      for (final name in const [
+        'panne.jpg',
+        'panne.JPEG',
+        'capture.png',
+        'photo.webp'
+      ]) {
         expect(UploadPolicy.isRejectedName(name), isFalse, reason: name);
       }
     });

@@ -21,11 +21,13 @@ String sessionAssuranceLevel() {
     final part = token.split('.')[1];
     final padded = part.padRight((part.length / 4).ceil() * 4, '=');
     final payload = String.fromCharCodes(
-      Uri.parse('data:application/json;base64,${padded.replaceAll('-', '+').replaceAll('_', '/')}')
+      Uri.parse(
+              'data:application/json;base64,${padded.replaceAll('-', '+').replaceAll('_', '/')}')
           .data!
           .contentAsBytes(),
     );
-    final claims = payload.isEmpty ? const <String, dynamic>{} : _decode(payload);
+    final claims =
+        payload.isEmpty ? const <String, dynamic>{} : _decode(payload);
     final level = claims['aal'];
     return level is String && level.isNotEmpty ? level : 'aal1';
   } catch (_) {

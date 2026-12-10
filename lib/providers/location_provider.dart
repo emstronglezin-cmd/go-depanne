@@ -44,7 +44,8 @@ class LocationProvider extends ChangeNotifier {
   }
 
   /// Le partage continu en arrière-plan est-il réellement autorisé ?
-  bool get backgroundTrackingAllowed => backgroundConsented && hasOngoingMission;
+  bool get backgroundTrackingAllowed =>
+      backgroundConsented && hasOngoingMission;
 
   void setBackgroundConsent(bool value) {
     backgroundConsented = value;

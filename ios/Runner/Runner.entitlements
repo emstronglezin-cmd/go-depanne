@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Production / App Store : APNs production.
+	     Le jeton « production » n'est délivré que par un profil de distribution ;
+	     avec un profil de développement, Apple substitue « development » à la
+	     signature, ce que vérifie scripts/verify-apns-entitlement.sh. -->
 	<key>aps-environment</key>
 	<string>production</string>
 </dict>

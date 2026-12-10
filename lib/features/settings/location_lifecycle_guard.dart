@@ -21,7 +21,9 @@ class LocationLifecycleGuard extends StatefulWidget {
 }
 
 class _LocationLifecycleGuardState extends State<LocationLifecycleGuard>
-    with BackgroundLocationPause<LocationLifecycleGuard>, WidgetsBindingObserver {
+    with
+        BackgroundLocationPause<LocationLifecycleGuard>,
+        WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
@@ -36,14 +38,16 @@ class _LocationLifecycleGuardState extends State<LocationLifecycleGuard>
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) => onLifecycleState(state);
+  void didChangeAppLifecycleState(AppLifecycleState state) =>
+      onLifecycleState(state);
 
   @override
   bool get allowBackgroundTracking {
     final places = context.read<LocationProvider>();
     return LocationTrackingPolicy(
       userId: context.read<AuthProvider>().user?.id ?? '',
-      ongoingMissionIds: places.hasOngoingMission ? const {'mission-active'} : const {},
+      ongoingMissionIds:
+          places.hasOngoingMission ? const {'mission-active'} : const {},
       consented: places.backgroundConsented,
     ).backgroundAllowed;
   }

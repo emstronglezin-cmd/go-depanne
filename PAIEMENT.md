@@ -13,11 +13,19 @@ Trois flux, tous vérifiés **côté serveur** :
 Le montant envoyé par l'application ou le navigateur n'est **jamais** utilisé : chaque
 fonction le recalcule à partir de la base.
 
-## Application mobile : ce qui a changé au lot 4
+## Application mobile : ce qui est en place
 
 - **Aucun pack numérique n'est vendu dans l'application** (ni prix, ni bouton, ni lien
   vers un paiement). Les boutiques exigent l'achat intégré pour un avantage numérique ;
   l'application affiche seulement l'état des avantages et renvoie vers le support.
+  Tant que Google Play Billing et StoreKit ne sont pas intégrés, **aucun achat
+  numérique n'existe dans le mobile** : pas de SasPay, pas de lien externe, rien.
+- Le portail web professionnel (`go-depanne-espace.vercel.app`) est un **produit
+  distinct** : il vend les packs via `create-portal-payment`, avec sa propre origine
+  déclarée dans `PORTAL_ORIGIN`.
+- `source = 'web_portal'` **n'est pas une preuve de provenance** : c'est une valeur
+  écrite par le serveur, pas un certificat. La preuve reste la vérification du paiement
+  chez SasPay (`/payments/{id}/verify/`) et le journal `saspay_events`.
 - Côté serveur, `create-saspay-payment` **refuse** `subscription` et `boost`, et un
   déclencheur (`payments_digital_source_guard`) rejette toute insertion de pack numérique
   dont la source n'est pas `web_portal`. Une tentative contournée ne peut pas aboutir.
@@ -62,10 +70,32 @@ fonction le recalcule à partir de la base.
 | `SASPAY_WEBHOOK_SECRET` | secret HMAC partagé avec SasPay (obligatoire) |
 | `SASPAY_BASE_URL` | facultatif, `https://api.saspay.me/api/v1` par défaut |
 | `PORTAL_ORIGIN` | origines autorisées du portail web, séparées par des virgules. Défaut : `https://go-depanne-espace.vercel.app` |
+| `FCM_SERVICE_ACCOUNT_JSON` | compte de service Firebase, pour `dispatch-push` |
+| `PUSH_WEBHOOK_SECRET` | secret partagé du dépileur `dispatch-push` (cron) |
+| `ALERT_WEBHOOK_URL` | alertes d'exploitation (paiements, push) |
+| `CLEANUP_CRON_SECRET` | purge des fichiers (`cleanup-orphan-files`) |
+| `HEALTH_REPORT_SECRET` | rapport de santé (`health-report`) |
 
 `PORTAL_ORIGIN` doit être posé en production avec l'origine **exacte** du portail :
 la liste blanche ne repose pas sur un joker, pour qu'un domaine voisin ne puisse pas se
 faire passer pour l'espace pro.
+
+## Vérification avant publication
+
+`scripts/preflight-production.sh` contrôle, sans afficher aucun secret :
+
+- que `APP_ENV=production`, qu'aucun `USE_LOCAL_BACKEND=true` ne traîne, que l'URL
+  n'est pas celle d'un projet local ou de test, et que la clé est bien une clé
+  **publique** (`sb_secret_*` refusée) ;
+- que `google-services.json` (Android) et `GoogleService-Info.plist` (iOS) existent,
+  sont liés à `com.godepanne.app` et ne contiennent aucune configuration de staging ;
+- les entitlements APNs de chaque configuration Xcode ;
+- côté serveur : migrations appliquées, fonctions Edge déployées, secrets attendus,
+  buckets `issues`/`kyc` privés, file `push_outbox` non bloquée, aucun paiement
+  `SUCCESS` sans montant vérifié.
+
+En local, un backend non vérifiable est signalé sans faire échouer le script ; en CI
+(`--ci`), tout manque est un échec.
 
 ## Webhook SasPay
 

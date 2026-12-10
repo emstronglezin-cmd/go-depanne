@@ -55,31 +55,42 @@ class MonetizationSettings {
     final rawPrem = data['premium_benefits'] ?? data['premiumBenefits'];
     final rawBoost = data['boost_benefits'] ?? data['boostBenefits'];
     return MonetizationSettings(
-      commissionRate: doubleOf(data['commission_rate'] ?? data['commissionRate']) ??
-          AppConfig.commissionRate,
+      commissionRate:
+          doubleOf(data['commission_rate'] ?? data['commissionRate']) ??
+              AppConfig.commissionRate,
       premiumCommissionRate: doubleOf(
             data['premium_commission_rate'] ?? data['premiumCommissionRate'],
           ) ??
           AppConfig.premiumCommissionRate,
-      premiumPrice: intOf(data['premium_price'] ?? data['premiumPrice'], AppConfig.premiumPrice),
-      boostPrice: intOf(data['boost_price'] ?? data['boostPrice'], AppConfig.boostPrice),
-      boostDays: intOf(data['boost_days'] ?? data['boostDays'], AppConfig.boostDays),
-      premiumDays: intOf(data['premium_days'] ?? data['premiumDays'], AppConfig.premiumDays),
-      debtLimit: intOf(data['debt_limit'] ?? data['debtLimit'], AppConfig.debtLimit),
-      allowInAppDigitalSaspay:
-          boolOf(data['allow_in_app_digital_saspay'] ?? data['allowInAppDigitalSaspay']),
-      premiumEnabled: (data['premium_enabled'] ?? data['premiumEnabled']) != false,
+      premiumPrice: intOf(data['premium_price'] ?? data['premiumPrice'],
+          AppConfig.premiumPrice),
+      boostPrice: intOf(
+          data['boost_price'] ?? data['boostPrice'], AppConfig.boostPrice),
+      boostDays:
+          intOf(data['boost_days'] ?? data['boostDays'], AppConfig.boostDays),
+      premiumDays: intOf(
+          data['premium_days'] ?? data['premiumDays'], AppConfig.premiumDays),
+      debtLimit:
+          intOf(data['debt_limit'] ?? data['debtLimit'], AppConfig.debtLimit),
+      allowInAppDigitalSaspay: boolOf(data['allow_in_app_digital_saspay'] ??
+          data['allowInAppDigitalSaspay']),
+      premiumEnabled:
+          (data['premium_enabled'] ?? data['premiumEnabled']) != false,
       boostEnabled: (data['boost_enabled'] ?? data['boostEnabled']) != false,
-      storeIapEnabled: boolOf(data['store_iap_enabled'] ?? data['storeIapEnabled']),
+      storeIapEnabled:
+          boolOf(data['store_iap_enabled'] ?? data['storeIapEnabled']),
       allowPartialCommissionSettlement:
-          (data['allow_partial_commission_settlement'] ?? data['allowPartialCommissionSettlement']) != false,
+          (data['allow_partial_commission_settlement'] ??
+                  data['allowPartialCommissionSettlement']) !=
+              false,
       premiumBenefits: rawPrem is List && rawPrem.isNotEmpty
           ? rawPrem.map((e) => e.toString()).toList()
           : const MonetizationSettings().premiumBenefits,
       boostBenefits: rawBoost is List && rawBoost.isNotEmpty
           ? rawBoost.map((e) => e.toString()).toList()
           : const MonetizationSettings().boostBenefits,
-      cguVersion: (data['cgu_version'] ?? data['cguVersion']) as String? ?? AppConfig.cguVersion,
+      cguVersion: (data['cgu_version'] ?? data['cguVersion']) as String? ??
+          AppConfig.cguVersion,
       cguUpdatedAt: dateOf(data['cgu_updated_at'] ?? data['cguUpdatedAt']),
     );
   }
