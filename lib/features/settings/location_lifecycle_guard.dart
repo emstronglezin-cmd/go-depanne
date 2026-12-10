@@ -54,8 +54,8 @@ class _LocationLifecycleGuardState extends State<LocationLifecycleGuard>
     final user = context.read<AuthProvider>().user;
     if (user == null) return;
     final places = context.read<LocationProvider>();
-    await places.loadConsent(user.id);
     final missions = context.read<MissionService>();
+    await places.loadConsent(user.id);
     final stream = user.isTechnician
         ? missions.watchTechnician(user.id)
         : missions.watchClient(user.id);
