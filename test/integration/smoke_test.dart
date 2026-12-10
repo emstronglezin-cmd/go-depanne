@@ -32,7 +32,7 @@ void main() {
 
   setUpAll(() async {
     if (!configured) return;
-    await Supabase.initialize(url: _url, anonKey: _key);
+    await Supabase.initialize(url: _url, publishableKey: _key);
     await Supabase.instance.client.auth.signInWithPassword(
       email: _email,
       password: _password,
