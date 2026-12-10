@@ -33,6 +33,21 @@ jobs:
           flutter-version: "3.47.9"
           cache: true
 
+      - name: Vérifier la configuration de production
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          manquants=""
+          [ -n "${SUPABASE_URL}" ] || manquants="$manquants SUPABASE_URL"
+          [ -n "${SUPABASE_PUBLISHABLE_KEY}" ] || manquants="$manquants SUPABASE_PUBLISHABLE_KEY"
+          if [ -n "$manquants" ]; then
+            echo "Secrets manquants :$manquants"
+            echo "Un APK APP_ENV=production sans Supabase afficherait l'écran d'indisponibilité."
+            exit 1
+          fi
+
       - name: Dépendances
         run: flutter pub get
 
@@ -75,20 +90,23 @@ jobs:
       - name: Construire les APK
         env:
           MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           set -euo pipefail
+          DEFINES="--dart-define=APP_ENV=production \
+            --dart-define=SUPABASE_URL=${SUPABASE_URL} \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY} \
+            --dart-define=MAPS_API_KEY=${MAPS_API_KEY}"
           flutter build apk --release \
-            --target-platform android-arm,android-arm64 \
-            --dart-define=MAPS_API_KEY="${MAPS_API_KEY}"
+            --target-platform android-arm,android-arm64 $DEFINES
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk dist/Go-Depanne.apk
           flutter build apk --release --split-per-abi \
-            --target-platform android-arm,android-arm64 \
-            --dart-define=MAPS_API_KEY="${MAPS_API_KEY}"
+            --target-platform android-arm,android-arm64 $DEFINES
           cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk dist/Go-Depanne-32bits.apk
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/Go-Depanne-64bits.apk
-          flutter build appbundle --release \
-            --dart-define=MAPS_API_KEY="${MAPS_API_KEY}"
+          flutter build appbundle --release $DEFINES
           cp build/app/outputs/bundle/release/app-release.aab dist/Go-Depanne.aab
           ls -lh dist
 

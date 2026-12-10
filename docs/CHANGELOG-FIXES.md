@@ -171,3 +171,22 @@ existante à reprendre (base sans mission au moment de l'application).
 - `open_missions_view` est en `security_invoker = false` : elle lit les colonnes privées avec
   les droits de son propriétaire et n'expose que les colonnes listées. Toute nouvelle
   colonne doit être ajoutée explicitement.
+
+---
+
+## Correction transverse — workflows Android/iOS après le lot 1 (26/11/2026)
+
+Le lot 1 rend `APP_ENV` obligatoire : les workflows existants produisaient donc un APK en
+mode **développement** (magasin local) sans le dire.
+
+- `apk.yml` : étape de garde-fou (échec si `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY`
+  manquent), puis `APP_ENV=production` + `SUPABASE_*` + `MAPS_API_KEY` passés aux trois
+  builds (APK, split-per-abi, AAB).
+- `apk-test.yml` : devient explicitement un APK de **démonstration** (`APP_ENV=development`),
+  produit et déposé comme artefact `go-depanne-demo` — jamais publiable sur un store.
+- `ios.yml` : la vérification compile avec `APP_ENV=staging` et des valeurs de substitution
+  clairement nommées (aucun secret inventé), l'archive TestFlight exige `APP_ENV=production`
+  et refuse de partir si `SUPABASE_*` manque (`: "${VAR:?}"`).
+
+Secrets à ajouter côté GitHub : `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (voir
+`docs/SETUP.md` §4).

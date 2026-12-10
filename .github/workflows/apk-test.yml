@@ -39,6 +39,22 @@ jobs:
       - name: Tests
         run: flutter test
 
+      - name: Compilation APK de démonstration
+        run: |
+          # APK de test : mode développement assumé (magasin local de démonstration).
+          # Ne jamais publier cet artefact sur un store.
+          flutter build apk --debug --dart-define=APP_ENV=development
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-debug.apk dist/Go-Depanne-demo.apk
+
+      - name: Déposer l'APK de démonstration
+        uses: actions/upload-artifact@v4
+        with:
+          name: go-depanne-demo
+          path: dist/Go-Depanne-demo.apk
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Signature
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

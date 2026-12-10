@@ -1,0 +1,190 @@
+name: iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ios-ci]
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 1. Vérification systématique : analyse, tests, compilation iOS sans signature.
+  #    Ne demande aucun secret. Échoue si le projet ne compile plus pour iOS.
+  # ---------------------------------------------------------------------------
+  verifier:
+    name: Analyse, tests, compilation iOS
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Xcode
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          sudo xcode-select -s /Applications/Xcode.app
+
+      - name: Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.9"
+          cache: true
+
+      - name: Dépendances
+        run: |
+          set -euo pipefail
+          flutter pub get
+          ./scripts/ios_configure_signing.sh --check
+
+      - name: Analyse
+        run: flutter analyze
+
+      - name: Tests
+        run: flutter test
+
+      - name: Compilation iOS sans signature
+        run: |
+          set -euo pipefail
+          # La vérification compile un binaire avec les seules clés disponibles :
+          # si les secrets Supabase manquent, on n'invente rien, le build sert
+          # uniquement à prouver que le code iOS compile.
+          flutter build ios --release --no-codesign \
+            --dart-define=APP_ENV="${APP_ENV:-staging}" \
+            --dart-define=SUPABASE_URL="${SUPABASE_URL:-https://verification.supabase.co}" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY:-sb_publishable_verification}" \
+            --dart-define=MAPS_API_KEY="${MAPS_API_KEY:-}"
+          APP=build/ios/iphoneos/Runner.app
+          test -d "$APP"
+          # Le manifeste de confidentialité doit être présent à la racine du bundle.
+          test -f "$APP/PrivacyInfo.xcprivacy" || {
+            echo "PrivacyInfo.xcprivacy absent du bundle : vérifier la phase Resources du target Runner.";
+            exit 1;
+          }
+          plutil -lint "$APP/PrivacyInfo.xcprivacy"
+          echo "Bundle iOS construit."
+          plutil -p "$APP/Info.plist" | grep -E "CFBundleIdentifier|CFBundleShortVersionString|CFBundleVersion|GMSApiKey" || true
+
+      - name: Vérifier les URL déclarées dans Info.plist
+        run: |
+          set -euo pipefail
+          plutil -extract CFBundleURLTypes json -o - build/ios/iphoneos/Runner.app/Info.plist
+
+  # ---------------------------------------------------------------------------
+  # 2. Archive signée + envoi TestFlight. Ne s'exécute que si TOUS les secrets
+  #    de signature sont présents ; sinon le job s'arrête proprement avec un
+  #    avis (aucune clé jetable n'est jamais fabriquée).
+  # ---------------------------------------------------------------------------
+  testflight:
+    name: Archive signée + TestFlight
+    needs: verifier
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+      CERT_P12: ${{ secrets.IOS_DISTRIBUTION_CERT_P12_BASE64 }}
+      CERT_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_CERT_PASSWORD }}
+      PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+      KEYCHAIN_PASSWORD: ${{ secrets.IOS_KEYCHAIN_PASSWORD }}
+      ASC_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
+      ASC_KEY: ${{ secrets.APPSTORE_CONNECT_KEY_P8 }}
+      MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+    steps:
+      - name: Vérifier la présence des secrets
+        id: secrets
+        run: |
+          set -euo pipefail
+          manquants=""
+          for nom in TEAM_ID CERT_P12 CERT_PASSWORD PROFILE KEYCHAIN_PASSWORD ASC_KEY_ID ASC_ISSUER_ID ASC_KEY; do
+            eval "valeur=\${$nom:-}"
+            [ -n "$valeur" ] || manquants="$manquants $nom"
+          done
+          if [ -n "$manquants" ]; then
+            echo "::notice title=Signature non configurée::Secrets manquants :$manquants. Voir docs/IOS-BUILD-APP-STORE.md."
+            echo "pret=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "pret=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Récupérer le code
+        if: steps.secrets.outputs.pret == 'true'
+        uses: actions/checkout@v4
+
+      - name: Flutter
+        if: steps.secrets.outputs.pret == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.9"
+          cache: true
+
+      - name: Team de développement
+        if: steps.secrets.outputs.pret == 'true'
+        run: |
+          set -euo pipefail
+          ./scripts/ios_configure_signing.sh --team "$TEAM_ID"
+
+      - name: Dépendances
+        if: steps.secrets.outputs.pret == 'true'
+        run: flutter pub get
+
+      - name: Trousseau et certificat de distribution
+        if: steps.secrets.outputs.pret == 'true'
+        run: |
+          set -euo pipefail
+          KEYCHAIN=build-ci.keychain-db
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          echo "$CERT_P12" | base64 -d > cert.p12
+          security import cert.p12 -k "$KEYCHAIN" -P "$CERT_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm -f cert.p12
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          echo "$PROFILE" | base64 -d > ~/Library/MobileDevice/Provisioning\ Profiles/profil.mobileprovision
+          security find-identity -v -p codesigning
+
+      - name: Construire l'IPA
+        if: steps.secrets.outputs.pret == 'true'
+        run: |
+          set -euo pipefail
+          : "${SUPABASE_URL:?secret SUPABASE_URL manquant}"
+          : "${SUPABASE_PUBLISHABLE_KEY:?secret SUPABASE_PUBLISHABLE_KEY manquant}"
+          flutter build ipa --release --export-method app-store \
+            --dart-define=APP_ENV=production \
+            --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY}" \
+            --dart-define=MAPS_API_KEY="${MAPS_API_KEY:-}"
+          ls -lh build/ios/ipa
+
+      - name: Envoyer sur TestFlight
+        if: steps.secrets.outputs.pret == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.appstoreconnect/private_keys
+          printf '%s' "$ASC_KEY" > ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+          chmod 600 ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+          IPA=$(ls build/ios/ipa/*.ipa | head -1)
+          xcrun altool --upload-app --type ios --file "$IPA" \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+
+      - name: Nettoyer le trousseau
+        if: always()
+        run: |
+          security delete-keychain build-ci.keychain-db 2>/dev/null || true
