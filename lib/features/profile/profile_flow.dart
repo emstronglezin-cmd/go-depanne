@@ -57,18 +57,6 @@ class ProfilePage extends StatelessWidget {
                       MaterialPageRoute(builder: (_) => const DocumentsPage()),
                     ),
                   ),
-                if (!user.isAdmin)
-                  FutureBuilder<Map<String, dynamic>>(
-                    future: context.read<FunctionsClient>().call('canClaimAdmin'),
-                    builder: (context, snap) {
-                      if (snap.data?['eligible'] != true) return const SizedBox.shrink();
-                      return _Action(
-                        icon: Icons.admin_panel_settings_outlined,
-                        label: 'Activer mon accès administrateur',
-                        onTap: () => _claimAdmin(context),
-                      );
-                    },
-                  ),
                 _Action(
                   icon: Icons.policy_outlined,
                   label: 'Confidentialité et conditions',
@@ -101,15 +89,6 @@ class ProfilePage extends StatelessWidget {
       'admin' => 'Administration',
       _ => 'Client',
     };
-  }
-
-  Future<void> _claimAdmin(BuildContext context) async {
-    try {
-      await context.read<FunctionsClient>().call('claimAdmin');
-      if (context.mounted) showNotice(context, 'Rôle administrateur activé.');
-    } catch (e) {
-      if (context.mounted) showNotice(context, '$e', error: true);
-    }
   }
 
   Future<void> _signOut(BuildContext context) async {

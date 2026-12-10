@@ -160,19 +160,66 @@ invalide les jetons refusés par FCM et journalise dans `push_attempts` / `ops_a
 3. `SASPAY_WEBHOOK_SECRET` = secret du webhook SasPay, recopié dans les secrets Supabase.
 4. Vérifier après configuration : `select * from saspay_events order by created_at desc limit 5;`
 
-## 7. SMTP / e-mails
+## 7. SMTP / e-mails et redirections
 
-Dans Supabase → *Authentication → SMTP Settings* : hôte, port 587, utilisateur, mot de
-passe, expéditeur `Go Dépanne <no-reply@godepanne.bf>`. Puis *Email Templates* : les modèles
-français sont fournis dans `docs/SETUP.md` §E-mails.
+**Rien n'est configuré côté serveur pour l'instant** : `smtp_host`, `smtp_user`,
+`smtp_pass`, `smtp_admin_email` sont vides, et `mailer_autoconfirm = true`. Conséquence
+assumée : aucune vérification d'adresse e-mail à l'inscription (comportement inchangé pour
+les utilisateurs actuels), et aucune réinitialisation de mot de passe par e-mail.
 
-Redirections autorisées (*Authentication → URL Configuration*) :
+Pour activer les e-mails (Supabase → Authentication → Emails) :
 
-- `godepanne://login-callback`
-- `com.godepanne.app://login-callback`
-- `https://go-depanne-espace.vercel.app/**` (portail web)
+1. Renseigner `SMTP host`, `port`, `user`, `password`, `sender name`, `admin email`
+   (Brevo, Mailjet, Resend ou le SMTP OVH du domaine `godepanne.bf`). Utiliser un mot de
+   passe d'application, jamais le mot de passe de la boîte.
+2. Poser `mailer_autoconfirm = false` **après** avoir vérifié qu'un e-mail de confirmation
+   arrive réellement : sinon les nouvelles inscriptions sont bloquées sans recours.
+3. `Site URL` = `https://go-depanne-espace.vercel.app` (espace web professionnel).
+   `Redirect URLs` autorisées :
+   `godepanne://login-callback`, `https://go-depanne-espace.vercel.app`,
+   `https://ymrrjhxzuvjpgnjebnnm.supabase.co` (valeurs déjà en place).
+4. Vérifier le domaine d'envoi (SPF/DKIM) chez le fournisseur : sans cela, les messages
+   partent en indésirables.
 
-## 7 bis. Purge des fichiers (rétention)
+Les gabarits d'e-mail sont restés en anglais par défaut : à traduire avant d'activer
+l'envoi, sinon un utilisateur burkinabè recevra « Reset your password ».
+
+## 7 ter. Double authentification de l'administration
+
+Le rôle administrateur vit dans `app_metadata.role` (écrit uniquement par le serveur) et
+les actions sensibles passent par la fonction `admin-ops`, qui exige une session de
+niveau **aal2** (facteur TOTP vérifié).
+
+1. L'administrateur ouvre l'application, tente une action d'administration : l'écran de
+   double authentification s'affiche.
+2. Il ajoute la clé affichée dans Google Authenticator / Authy, saisit un code : la
+   session passe en `aal2`.
+3. Sans ce facteur, le serveur refuse (`403 mfa_required`), même si l'application était
+   contournée.
+
+Un nouvel administrateur ne peut plus se promouvoir lui-même : la promotion passe par
+`promote_admin` (service_role) ou par un administrateur existant via `admin-ops`
+(`grant_admin`), donc avec double authentification.
+
+## 7 quater. Limitation de débit et anti-robot
+
+| Action | Limite |
+|---|---|
+| Création de mission | 5 par 10 minutes et par client |
+| Notation | 3 par heure et par utilisateur |
+| Création de paiement | 20 par heure et par compte |
+| Connexions / jetons | géré par Supabase Auth (`rate_limit_*`) |
+
+Les compteurs sont dans `public.rate_limits`, purgés automatiquement
+(`purge_rate_limits`, à planifier si `pg_cron` est activé — extension **absente** du
+projet actuellement, voir §7 quinquies). Une rafale refusée produit le message « Trop de
+demandes en peu de temps ».
+
+Un compte bloqué est désormais bloqué **côté serveur** : `banned_until` est posé dans
+`auth.users` (plus aucune connexion, plus aucun rafraîchissement de jeton) et les sessions
+en cours sont supprimées.
+
+## 7 quinquies. Purge des fichiers (rétention)
 
 Deux mécanismes complémentaires :
 

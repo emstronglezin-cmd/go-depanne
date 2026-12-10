@@ -12,30 +12,54 @@ function fail(status: number, message: string) {
   return new Response(JSON.stringify({ message }), { status, headers: cors });
 }
 
-async function deleteBucketPrefix(bucket: string, uid: string, key: string) {
+/// Supprime **tous** les fichiers d'un utilisateur, page par page.
+///
+/// L'ancienne version ne lisait qu'une page de 100 objets : au-delà, les fichiers
+/// restaient dans le bucket après la suppression du compte (données personnelles
+/// conservées indéfiniment, pièces d'identité comprises).
+async function deleteBucketPrefix(bucket: string, uid: string, key: string): Promise<number> {
   const base = env("SUPABASE_URL");
   const headers = {
     apikey: key,
     Authorization: `Bearer ${key}`,
     "Content-Type": "application/json",
   };
-  const listRes = await fetch(`${base}/storage/v1/object/list/${bucket}`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ prefix: `${uid}/`, limit: 100 }),
-  });
-  const items = listRes.ok ? await listRes.json().catch(() => []) : [];
-  const paths = Array.isArray(items)
-    ? items
-        .filter((item: { name?: string; id?: string | null }) => item?.name && !String(item.name).endsWith("/"))
-        .map((item: { name?: string }) => `${uid}/${item.name}`)
-    : [];
-  if (paths.length === 0) return;
-  await fetch(`${base}/storage/v1/object/${bucket}`, {
-    method: "DELETE",
-    headers,
-    body: JSON.stringify({ prefixes: paths }),
-  }).catch(() => null);
+  const pageSize = 100;
+  const offset = 0;
+  let removed = 0;
+  // Garde-fou : 200 pages = 20 000 fichiers, très au-delà d'un usage réel.
+  for (let page = 0; page < 200; page++) {
+    const listRes = await fetch(`${base}/storage/v1/object/list/${bucket}`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ prefix: `${uid}/`, limit: pageSize, offset }),
+    });
+    if (!listRes.ok) break;
+    const items = await listRes.json().catch(() => []);
+    const paths = Array.isArray(items)
+      ? items
+          .filter((item: { name?: string; id?: string | null }) =>
+            item?.name && !String(item.name).endsWith("/")
+          )
+          .map((item: { name?: string }) => `${uid}/${item.name}`)
+      : [];
+    if (paths.length === 0) break;
+
+    const deletion = await fetch(`${base}/storage/v1/object/${bucket}`, {
+      method: "DELETE",
+      headers,
+      body: JSON.stringify({ prefixes: paths }),
+    });
+    if (!deletion.ok) {
+      // On ne prétend pas avoir tout supprimé : le compte reste marqué
+      // `deleted_at` et la suppression est reprise par `cleanup-orphan-files`.
+      throw new Error(`Suppression partielle dans ${bucket} (page ${page + 1}).`);
+    }
+    removed += paths.length;
+    if (paths.length < pageSize) break;
+    // Les objets supprimés libèrent la place : on relit toujours la première page.
+  }
+  return removed;
 }
 
 Deno.serve(async (req) => {
@@ -91,13 +115,21 @@ Deno.serve(async (req) => {
     headers,
   });
 
-  await deleteBucketPrefix("kyc", user.id, key);
-  await deleteBucketPrefix("avatars", user.id, key);
+  let removedFiles = 0;
+  for (const bucket of ["kyc", "avatars", "issues"]) {
+    try {
+      removedFiles += await deleteBucketPrefix(bucket, user.id, key);
+    } catch (error) {
+      // Les fichiers restants seront purgés par `cleanup-orphan-files` ; on
+      // n'efface pas le compte en laissant des pièces d'identité derrière nous.
+      return fail(500, (error as Error).message || "Suppression des fichiers impossible.");
+    }
+  }
 
   const deleted = await fetch(`${env("SUPABASE_URL")}/auth/v1/admin/users/${user.id}`, {
     method: "DELETE",
     headers: { apikey: key, Authorization: `Bearer ${key}` },
   });
   if (!deleted.ok) return fail(500, "Suppression du compte impossible.");
-  return new Response(JSON.stringify({ ok: true }), { status: 200, headers: cors });
+  return new Response(JSON.stringify({ ok: true, removedFiles }), { status: 200, headers: cors });
 });

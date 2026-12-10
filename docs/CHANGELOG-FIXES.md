@@ -5,6 +5,85 @@ sur un téléphone réel, et les points de vigilance pour la mise en production.
 
 ---
 
+## Lot 5 — Authentification, comptes bloqués, administration, audit (26/11/2026)
+
+### Corrigé
+
+**1. Un compte bloqué n'était bloqué qu'en apparence.** `profiles.blocked` était vérifié
+par l'interface et par quelques RPC, jamais par l'authentification : la personne restait
+connectée et pouvait rafraîchir son jeton indéfiniment. Désormais `set_user_blocked` pose
+`banned_until` dans `auth.users` (GoTrue refuse toute nouvelle session et tout
+rafraîchissement), supprime `auth.sessions` de l'intéressé et notifie le compte.
+Débloquer lève `banned_until`.
+
+**2. Élévation de privilège possible.** Le rôle admin vivait dans `profiles.role`, table
+modifiable par l'intéressé, et `claim_admin` promouvait quiconque avait un e-mail dans la
+liste blanche. Le rôle est maintenant lu dans `app_metadata.role` (écrit uniquement par le
+serveur), un déclencheur `profiles_role_guard` interdit toute autre modification du rôle,
+`claim_admin` refuse toujours (message explicite) et la promotion passe par
+`promote_admin`, réservée à `service_role`. Les administrateurs existants ont été migrés
+vers `app_metadata` (2 comptes).
+
+**3. Double authentification exigée pour l'administration.** Nouvelle fonction `admin-ops` :
+elle vérifie le jeton, le rôle, l'absence de blocage **et** le niveau `aal2` (facteur TOTP
+vérifié). Toutes les actions sensibles (blocage, rôle, KYC, réglages, push) passent par
+elle. L'application affiche l'écran d'enrôlement TOTP (`lib/core/admin_mfa.dart`) au lieu
+d'une erreur sèche, et le bouton d'auto-promotion a disparu du profil.
+
+**4. Anti-robot et limitation de débit côté base.** Table `rate_limits` + `rate_limit_hit`
+(fenêtre glissante d'une minute, SECURITY DEFINER). Appliqué aux écritures réelles :
+création de mission (5 / 10 min), notation (3 / h, dans `rate_mission`), création de
+paiement (20 / h). Une rafale est refusée par la base, pas par l'interface. Les compteurs
+sont purgés (`purge_rate_limits`), à planifier si `pg_cron` est activé.
+
+**5. Audit immuable par les droits.** `admin_actions` était protégée par un déclencheur
+seulement. Les droits de table sont désormais explicites : `SELECT` pour les administrés,
+aucune écriture pour `authenticated`, tout pour `service_role`. Les blocages et
+déblocages y sont journalisés.
+
+**6. Suppression de compte incomplète.** `delete-account` ne supprimait qu'une page de
+100 fichiers par bucket : au-delà, les pièces d'identité restaient stockées. La suppression
+est paginée jusqu'à épuisement, couvre aussi le bucket `issues`, et échoue proprement
+(compte non supprimé) si un fichier ne peut pas être effacé.
+
+**7. Redirections d'authentification.** `Site URL` pointait vers le domaine Supabase au
+lieu de l'espace web : corrigé vers `https://go-depanne-espace.vercel.app`, liste de
+redirections élargie en conséquence, rotation des jetons de rafraîchissement activée.
+
+### Validé en production
+
+Migrations `auth_hardening` et `auth_hardening_guards` appliquées et vérifiées :
+`rate_limits` (RLS, aucune lecture publique), fonctions `is_blocked`, `promote_admin`,
+`rate_limit_hit`, `purge_rate_limits`, `guard_profile_role`, `enforce_rate_limit`,
+`guard_mission_create`, `guard_payment_create`, `rate_mission` durcie ; déclencheurs
+`profiles_role_guard`, `missions_create_guard`, `payments_rate_guard` en place ;
+2 administrateurs migrés dans `app_metadata`.
+
+### À valider manuellement
+
+1. Bloquer un compte de test : la personne doit être déconnectée et ne plus pouvoir se
+   reconnecter ; la débloquer rend l'accès immédiatement.
+2. Tenter une action d'administration sans TOTP : refus `403 mfa_required` ; avec TOTP,
+   l'action passe et apparaît dans `admin_actions`.
+3. Créer 6 missions en 10 minutes avec le même compte : la 6ᵉ est refusée.
+4. Supprimer un compte ayant plus de 100 fichiers KYC : le bucket doit être vide ensuite.
+5. Vérifier qu'un administrateur ne peut plus modifier son propre rôle depuis l'app.
+
+### Points de vigilance
+
+- **La double authentification n'est pas facultative** pour l'administration : sans
+  facteur TOTP enrôlé, aucune action sensible n'est possible. C'est voulu, mais cela
+  demande une action de la part des administrateurs dès la mise en service.
+- `mailer_autoconfirm` reste à `true` et le SMTP n'est pas configuré : la réinitialisation
+  de mot de passe par e-mail **ne fonctionne pas** tant que le §7 de `docs/SETUP.md` n'est
+  pas appliqué.
+- `pg_cron` est absent du projet : la purge des compteurs et le cron push
+  (`NOTIFICATIONS.md`) doivent être planifiés depuis l'extérieur, ou l'extension activée.
+- Les invitations à devenir administrateur passent par un administrateur existant : la
+  liste blanche `admin_allowlist` ne suffit plus.
+
+---
+
 ## Lot 4 — SasPay idempotent, montants serveur, fin des achats mobiles (26/11/2026)
 
 ### Corrigé

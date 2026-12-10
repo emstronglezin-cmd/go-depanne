@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../core/admin_mfa.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/theme/app_theme.dart';
@@ -952,8 +954,17 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
 
   Future<void> _toggle(BuildContext context, AppUser user) async {
     final functions = context.read<FunctionsClient>();
+    // Action sensible : le serveur exige une session de niveau aal2. On propose
+    // l'enrôlement au lieu d'afficher une erreur sèche.
+    if (!await ensureAdminMfa(context)) return;
     try {
-      await functions.call('setUserBlocked', {'uid': user.id, 'blocked': !user.blocked});
+      await functions.call('blockUser', {
+        'uid': user.id,
+        'blocked': !user.blocked,
+      });
+      if (context.mounted) {
+        showNotice(context, user.blocked ? 'Compte débloqué.' : 'Compte bloqué.');
+      }
     } catch (e) {
       if (context.mounted) showNotice(context, '$e', error: true);
     }

@@ -113,16 +113,24 @@ class FunctionsClient {
           return await _rpc('accept_cgu', {
             'p_version': payload['version'],
           });
+        case 'blockUser':
+          return await _function('admin-ops', {
+            'action': payload['blocked'] == true ? 'block' : 'unblock',
+            'uid': payload['uid'],
+          });
         case 'setUserBlocked':
           return await _rpc('set_user_blocked', {
             'p_uid': payload['uid'],
             'p_blocked': payload['blocked'] == true,
           });
         case 'canClaimAdmin':
-          final eligible = await _db.rpc('can_claim_admin');
-          return {'eligible': eligible == true};
         case 'claimAdmin':
-          return await _rpc('claim_admin', const {});
+          // L'auto-promotion administrateur est supprimée : elle contournait la
+          // double authentification et dépendait d'une simple liste d'e-mails.
+          // Le rôle est désormais posé par le serveur (`promote_admin`).
+          throw AppException(
+            'La promotion administrateur se fait par un administrateur existant.',
+          );
         case 'sendPush':
           return await _function('dispatch-push', payload);
         default:
