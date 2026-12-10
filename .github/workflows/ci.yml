@@ -41,6 +41,11 @@ jobs:
 
       # Aucun secret n'est injecté ici : le code doit compiler et se tester sans
       # google-services.json, sans clé Maps et sans identifiants Supabase.
+      # Le format est imposé ici : le dépôt est entièrement formaté, une
+      # divergence fait échouer la CI au lieu d'apparaître dans une PR.
+      - name: Format
+        run: dart format --output=none --set-exit-if-changed lib test
+
       - name: Analyse statique (échec sur erreur ou avertissement)
         run: flutter analyze --no-fatal-infos
 
