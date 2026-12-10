@@ -318,6 +318,19 @@ comme déjà traitées** (aucune rafale de push rétroactifs). `dispatch-push` r
    sans bloquer les suivants.
 4. Se déconnecter : `device_tokens` ne doit plus contenir le jeton de l'appareil.
 
+### Correctifs de compilation (vérification avant build)
+
+- **Gradle** : un bloc `if` avait été placé dans `plugins { }` de
+  `android/app/build.gradle.kts`, ce qu'un script Gradle n'autorise pas — le build Android
+  aurait échoué à la configuration. Le plugin Google Services est désormais appliqué
+  conditionnellement hors du bloc (`apply(plugin = ...)`), avec un message explicite quand
+  `google-services.json` est absent.
+- **iOS** : `AppDelegate.swift` importait Firebase sans garde ; sans
+  `GoogleService-Info.plist` (cas d'un contributeur ou d'un runner sans secrets) l'appel
+  `FirebaseApp.configure()` levait une exception au démarrage. Les imports et appels sont
+  maintenant protégés par `#if canImport(...)` et par la présence du fichier dans le
+  bundle ; le jeton APNs n'est transmis que si Firebase a réellement démarré.
+
 ### Points de vigilance
 
 - Le cron doit être posé une fois (`NOTIFICATIONS.md`) : **sans cron, la file ne se vide

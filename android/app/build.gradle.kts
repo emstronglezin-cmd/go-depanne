@@ -5,12 +5,21 @@ plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
-    // Firebase : appliqué seulement si google-services.json est présent.
-    // Le fichier n'est jamais commité (secret CI), un contributeur sans secrets
-    // doit pouvoir compiler.
-    if (file("google-services.json").exists()) {
-        id("com.google.gms.google-services")
-    }
+}
+
+// Firebase : le plugin Google Services est appliqué **seulement** si
+// google-services.json est présent. Le fichier n'est jamais commité (secret CI) :
+// un contributeur sans secrets doit pouvoir compiler.
+//
+// Note : un `if` n'est pas autorisé dans le bloc `plugins { }` (erreur de script
+// Gradle), d'où l'application conditionnelle ci-dessous.
+val googleServicesConfig = file("google-services.json")
+if (googleServicesConfig.exists()) {
+    apply(plugin = "com.google.gms.google-services")
+} else {
+    logger.lifecycle(
+        "google-services.json absent : build sans Firebase (aucune notification push)."
+    )
 }
 
 val keystoreProperties = Properties()
