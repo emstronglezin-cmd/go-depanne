@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/theme/app_theme.dart';
 import '../../core/app_config.dart';
@@ -13,7 +12,6 @@ import '../../models/monetization_settings.dart';
 import '../../models/technician_profile.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/location_provider.dart';
-import '../../services/functions_client.dart';
 import '../../services/mission_service.dart';
 import '../../services/technician_service.dart';
 import '../../shared/widgets/kit.dart';
@@ -637,7 +635,11 @@ class VisibilityPage extends StatelessWidget {
                   return ListView(
                     padding: const EdgeInsets.all(20),
                     children: [
-                      if (!s.allowInAppDigitalSaspay && !hideDigitalOffers)
+                      // Lot 4 : plus aucun bouton d'achat dans l'application mobile.
+                      // Les packs numériques (Premium, mise en avant) sont vendus depuis
+                      // l'espace professionnel web ; ici on n'affiche que l'état des
+                      // avantages. Aucun prix, aucun lien de paiement (règle 3.1.1).
+                      if (!hideDigitalOffers)
                         const SoftCard(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -645,7 +647,7 @@ class VisibilityPage extends StatelessWidget {
                               StatusPill(label: 'Gestion via espace web pro', tone: 'live'),
                               SizedBox(height: 8),
                               Text(
-                                'Conformément aux règles des boutiques applicatives, les options numériques (Premium et Mise en avant) sont gérées depuis votre espace professionnel sécurisé sur le web (go-depanne-espace.vercel.app). Vos activations sont synchronisées automatiquement ici.',
+                                'Les options numériques (Premium et Mise en avant) ne sont pas vendues dans l’application. Elles sont activées depuis votre espace professionnel sur le web et synchronisées automatiquement ici. Contact : support@godepanne.bf.',
                                 style: TextStyle(height: 1.45),
                               ),
                             ],
@@ -689,13 +691,6 @@ class VisibilityPage extends StatelessWidget {
                                   padding: const EdgeInsets.only(bottom: 4),
                                   child: Text('• $line', style: const TextStyle(height: 1.35)),
                                 ),
-                              if (s.allowInAppDigitalSaspay && !hideDigitalOffers) ...[
-                                const SizedBox(height: 10),
-                                PrimaryButton(
-                                  label: 'Activer Premium',
-                                  onPressed: () => _buy(context, 'subscription'),
-                                ),
-                              ],
                             ],
                           ),
                         ),
@@ -737,14 +732,6 @@ class VisibilityPage extends StatelessWidget {
                                   padding: const EdgeInsets.only(bottom: 4),
                                   child: Text('• $line', style: const TextStyle(height: 1.35)),
                                 ),
-                              if (s.allowInAppDigitalSaspay && !hideDigitalOffers) ...[
-                                const SizedBox(height: 10),
-                                PrimaryButton(
-                                  label: 'Activer la mise en avant',
-                                  secondary: true,
-                                  onPressed: () => _buy(context, 'boost'),
-                                ),
-                              ],
                             ],
                           ),
                         ),
@@ -795,26 +782,4 @@ class VisibilityPage extends StatelessWidget {
     );
   }
 
-  Future<void> _buy(BuildContext context, String kind) async {
-    final functions = context.read<FunctionsClient>();
-    try {
-      final data = await functions.call('createPayment', {
-        'kind': kind,
-        'channel': 'checkout',
-        'source': 'mobile',
-      });
-      final url = data['checkoutUrl'] as String? ?? '';
-      if (!context.mounted) return;
-      if (url.isEmpty) {
-        showNotice(context, 'Aucun lien SasPay reçu.');
-        return;
-      }
-      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-      if (context.mounted) {
-        showNotice(context, 'Page ouverte. Le pack ne sera actif qu’après confirmation serveur.');
-      }
-    } catch (e) {
-      if (context.mounted) showNotice(context, '$e', error: true);
-    }
-  }
 }

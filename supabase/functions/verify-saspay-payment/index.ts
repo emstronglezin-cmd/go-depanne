@@ -93,12 +93,22 @@ Deno.serve(async (req) => {
     const verified = await verifyStored(key, payment);
     const remoteStatus = String(verified.transaction_status || verified.status || "PENDING").toUpperCase();
     const seen = parseAmount(verified.requested_amount || verified.amount || verified.net_amount);
-    const success = remoteStatus === "SUCCESS" && seen >= payment.amount;
+    // Montant exact : un encaissement partiel ou une devise differente ne doit
+    // jamais valider le paiement. `apply_payment_success` applique la meme regle.
+    const success = remoteStatus === "SUCCESS" && seen === payment.amount;
 
     if (verified.transaction_id && !payment.saspay_payment_id) {
       await rest(`payments?id=eq.${payment.id}`, "PATCH", {
         saspay_payment_id: String(verified.transaction_id),
       });
+    }
+
+    if (remoteStatus === "SUCCESS" && seen !== payment.amount) {
+      await rest("ops_alerts", "POST", {
+        source: "saspay-verify",
+        message: `Montant inattendu pour le paiement ${payment.id} : demande ${payment.amount}, recu ${seen}.`,
+      }).catch(() => null);
+      return fail(409, "Le montant encaisse ne correspond pas au montant demande. Contactez le support.");
     }
 
     if (success) {

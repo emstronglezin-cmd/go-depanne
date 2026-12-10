@@ -37,3 +37,13 @@ String saspayAmount(int amount) {
   }
   return '$amount.00';
 }
+
+/// Un montant peut-il être payé via SasPay ? (minimum prestataire : 100 F CFA)
+bool isPayableAmount(int amount) => amount >= AppConfig.minPayment;
+
+/// Plafonne un règlement de commission au solde réellement dû.
+int clampSettlement(int requested, int due) {
+  if (due <= 0) return 0;
+  if (requested <= 0) return due;
+  return requested > due ? due : requested;
+}

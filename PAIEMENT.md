@@ -1,22 +1,100 @@
-# Paiement SasPay — Go Dépanne
+# Paiements Go Dépanne (SasPay)
 
-L’application mobile et le portail web dépanneur (`https://go-depanne-espace.vercel.app/`) appellent exclusivement les Edge Functions Supabase. Le montant est calculé côté serveur à partir de la mission ou des paramètres `public.settings`. Un retour d’URL ne constitue jamais une preuve de paiement.
+## Vue d'ensemble
 
-## Règle de conformité stores
-- **Missions physiques & règlement des commissions dues (`mission`, `commission_settlement`)** : payables via SasPay (Checkout hébergé ou Softpay Mobile Money) dans l’application mobile et sur le portail web.
-- **Options numériques (`subscription` Premium, `boost` Mise en avant)** : lorsque `settings.allow_in_app_digital_saspay` vaut `false` (valeur par défaut conforme Google Play & App Store), les Edge Functions autorisent leur création uniquement depuis `https://go-depanne-espace.vercel.app/` (`source: 'web_portal'`).
+Trois flux, tous vérifiés **côté serveur** :
 
-## Secrets Supabase (`ymrrjhxzuvjpgnjebnnm`)
-- `SASPAY_API_KEY` : clé secrète SasPay (`sk_live_...` en production), utilisée uniquement côté serveur.
-- `SASPAY_WEBHOOK_SECRET` : secret HMAC vérifiant `X-Webhook-Signature` sur `horodatage.corps` (`X-Webhook-Timestamp`, tolérance 5 minutes).
-- `SASPAY_BASE_URL` : optionnel (défaut `https://api.saspay.me/api/v1`).
+| Flux | Fonction Edge | Qui l'appelle | Montant décidé par |
+|---|---|---|---|
+| Intervention (client paie le dépanneur) | `create-saspay-payment` (`type=mission_full`) | application mobile | la mission (`agreed_price`) |
+| Commission du dépanneur | `create-saspay-payment` (`type=commission`) | application mobile | `technician_private.commission_due` ou `missions.commission_amount` |
+| Pack Premium / mise en avant | `create-portal-payment` | **espace web professionnel uniquement** | `settings` en base |
 
-## Webhook
-- URL : `https://ymrrjhxzuvjpgnjebnnm.supabase.co/functions/v1/saspay-webhook`
-- `verify_jwt` est désactivé pour recevoir les requêtes SasPay signées.
-- Chaque événement `transaction.success` est revérifié auprès de `GET /payments/{id}/verify/` avant l’exécution transactionnelle de `apply_payment_success` (mise à jour mission / dette / avantage + écriture immuable dans `financial_ledger`).
+Le montant envoyé par l'application ou le navigateur n'est **jamais** utilisé : chaque
+fonction le recalcule à partir de la base.
 
-## Vérification d’un paiement
-1. L’app ou le portail appelle `create-saspay-payment` (avec `idempotencyKey` pour éviter les doubles facturations).
-2. En mode Softpay avec OTP (ex. Orange Money BF), l’utilisateur saisit son code via `confirm-saspay-otp`, puis `verify-saspay-payment` vérifie le statut final `SUCCESS`.
-3. En mode Checkout hébergé, la page SasPay redirige vers `return_url` et `verify-saspay-payment` persiste l’ID de paiement puis confirme la transaction avant toute activation.
+## Application mobile : ce qui a changé au lot 4
+
+- **Aucun pack numérique n'est vendu dans l'application** (ni prix, ni bouton, ni lien
+  vers un paiement). Les boutiques exigent l'achat intégré pour un avantage numérique ;
+  l'application affiche seulement l'état des avantages et renvoie vers le support.
+- Côté serveur, `create-saspay-payment` **refuse** `subscription` et `boost`, et un
+  déclencheur (`payments_digital_source_guard`) rejette toute insertion de pack numérique
+  dont la source n'est pas `web_portal`. Une tentative contournée ne peut pas aboutir.
+- Le paiement de l'intervention et le règlement de commission restent dans l'application :
+  ce sont des services réels rendus à un tiers (règle 3.1.3(e)), pas des biens numériques.
+
+## Idempotence
+
+1. **Clé d'idempotence applicative** — l'application envoie `idempotencyKey`
+   (`[A-Za-z0-9_-]{8,80}`). Index unique `payments (uid, idempotency_key)` : deux clics
+   ou deux requêtes simultanées donnent **un** paiement. Si la création échoue sur
+   l'index (409), la fonction renvoie le paiement déjà créé au lieu d'une erreur.
+2. **Verrou par paiement** — `apply_payment_success` fait `select … for update` sur la
+   ligne de paiement. Deux webhooks simultanés passent l'un après l'autre ; le second
+   voit `status = SUCCESS` et répond `already: true` sans rien réécrire.
+3. **Journal d'événements** — `saspay_events` porte un index unique
+   `event_key = '<type>:<transaction_saspay>'`. Un événement rejoué (SasPay réessaie
+   souvent plusieurs fois) est détecté et ignoré, avec une trace.
+4. **Transaction SasPay unique** — une transaction ne peut confirmer qu'un seul paiement
+   (vérification explicite dans la RPC + index unique `payments.saspay_payment_id`).
+5. **Pas de double encaissement d'une mission** — `apply_payment_success` refuse une
+   mission déjà `paid` ou `cash`.
+6. **État irréversible** — un paiement `SUCCESS` ne peut plus redevenir `FAILED`
+   (déclencheur `payments_status_guard`).
+
+## Vérification
+
+- La signature HMAC du webhook est vérifiée **avant** toute lecture, fenêtre de 5 minutes,
+  comparaison à temps constant.
+- Le montant est **relu chez SasPay** (`/payments/{id}/verify/`), jamais pris dans la
+  charge utile du webhook.
+- Le montant confirmé doit être **strictement égal** au montant demandé. Un encaissement
+  partiel, une autre devise ou un montant supérieur ne valident rien et créent une alerte
+  dans `ops_alerts`.
+- `payments.provider_amount` conserve le montant réellement encaissé, pour l'audit.
+
+## Secrets (Supabase → Edge Functions → Secrets)
+
+| Nom | Usage |
+|---|---|
+| `SASPAY_API_KEY` | clé API SasPay (obligatoire) |
+| `SASPAY_WEBHOOK_SECRET` | secret HMAC partagé avec SasPay (obligatoire) |
+| `SASPAY_BASE_URL` | facultatif, `https://api.saspay.me/api/v1` par défaut |
+| `PORTAL_ORIGIN` | origines autorisées du portail web, séparées par des virgules. Défaut : `https://go-depanne-espace.vercel.app` |
+
+`PORTAL_ORIGIN` doit être posé en production avec l'origine **exacte** du portail :
+la liste blanche ne repose pas sur un joker, pour qu'un domaine voisin ne puisse pas se
+faire passer pour l'espace pro.
+
+## Webhook SasPay
+
+URL : `https://ymrrjhxzuvjpgnjebnnm.supabase.co/functions/v1/saspay-webhook`
+(`verify_jwt` désactivé, comme avant : la signature HMAC fait foi).
+
+Événements traités : `transaction.success`, `transaction.failed`, `transaction.cancelled`.
+Les autres sont ignorés et acquittés.
+
+## Contrôles d'exploitation
+
+```sql
+-- Paiements confirmés sans montant vérifié (ne doit jamais arriver)
+select id, type, amount, provider_amount, created_at
+from payments where status = 'SUCCESS' and provider_amount is null;
+
+-- Événements en échec sur 24 h
+select event_type, status, error, received_at
+from saspay_events where status in ('failed', 'ignored')
+  and received_at > now() - interval '24 hours' order by received_at desc;
+
+-- Paiements en attente depuis plus de 2 h (à clore si SasPay les a abandonnés)
+select id, uid, type, amount, created_at from payments
+where status = 'PENDING' and created_at < now() - interval '2 hours';
+```
+
+## Tests
+
+`supabase/tests/03_saspay_idempotent_test.sql` (pgTap) couvre : montant partiel refusé,
+montant supérieur refusé, confirmation correcte, rejeu sans effet, transaction réutilisée
+refusée, retour en arrière interdit, doublon d'événement refusé, et l'interdiction d'achat
+d'un pack numérique depuis l'application.

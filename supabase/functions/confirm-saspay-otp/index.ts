@@ -92,7 +92,7 @@ Deno.serve(async (req) => {
 
     const verified = await saspay(key, "GET", `/payments/${payment.saspay_payment_id}/verify/`);
     const seen = Math.round(Number(verified.requested_amount || verified.amount || verified.net_amount) || 0);
-    const paid = String(verified.status || "").toUpperCase() === "SUCCESS" && seen >= payment.amount;
+    const paid = String(verified.status || "").toUpperCase() === "SUCCESS" && seen === payment.amount;
     if (paid) {
       await rest("rpc/apply_payment_success", "POST", {
         p_payment_id: payment.id,

@@ -87,13 +87,21 @@ function toSaspayAmount(amount: number) {
   }
   return `${value}.00`;
 }
+/// Origines autorisées à vendre les packs numériques (espace web professionnel).
+/// Liste blanche exacte : un domaine voisin comme `go-depanne-espace-x.vercel.app`
+/// ne doit pas pouvoir se faire passer pour le portail.
+function portalOrigins(): string[] {
+  const configured = (env("PORTAL_ORIGIN") || "")
+    .split(",")
+    .map((value) => value.trim().replace(/\/$/, ""))
+    .filter((value) => value.startsWith("https://"));
+  return configured.length ? configured : ["https://go-depanne-espace.vercel.app"];
+}
+
 function isAllowedWebPortal(req: Request, source: string): string {
   if (source !== "web_portal") return "";
-  const origin = req.headers.get("origin") || "";
-  if (origin.startsWith("https://go-depanne-espace") && origin.endsWith(".vercel.app")) {
-    return origin;
-  }
-  return "";
+  const origin = (req.headers.get("origin") || "").replace(/\/$/, "");
+  return portalOrigins().includes(origin) ? origin : "";
 }
 
 Deno.serve(async (req) => {
@@ -141,8 +149,12 @@ Deno.serve(async (req) => {
     }
 
     if (type === "subscription" || type === "boost") {
-      if (source !== "web_portal" && settings.allow_in_app_digital_saspay !== true) {
-        return fail(412, "Ce pack numerique n'est pas propose via SasPay dans l'application mobile.");
+      // Lot 4 : l'application mobile ne vend plus aucun avantage numerique
+      // (les boutiques l'interdisent hors achat integre). Seul l'espace web
+      // professionnel peut initier ces paiements, et le montant reste fixe
+      // par les reglages serveur.
+      if (source !== "web_portal") {
+        return fail(403, "Les packs numeriques sont vendus uniquement depuis l'espace professionnel sur le web.");
       }
       if (type === "subscription" && settings.premium_enabled === false) {
         return fail(412, "Le pack Premium est actuellement desactive.");
@@ -275,7 +287,9 @@ Deno.serve(async (req) => {
       }
     }
 
-    const payment = (await rest("payments", "POST", {
+    let payment: Record<string, unknown> | undefined;
+    try {
+      payment = (await rest("payments", "POST", {
       uid: user.id,
       type,
       mission_id: (mission?.id as string) || null,
@@ -288,8 +302,29 @@ Deno.serve(async (req) => {
       status: "PENDING",
       method,
       source,
-      idempotency_key: idempotencyKey || null,
-    }))?.[0];
+        idempotency_key: idempotencyKey || null,
+      }))?.[0];
+    } catch (error) {
+      // Deux clics simultanes avec la meme cle : l'index unique a tranche, on
+      // renvoie le paiement deja cree au lieu de creer un doublon.
+      const err = error as Error & { status?: number };
+      if (idempotencyKey && err.status === 409) {
+        const existing = (await rest(
+          `payments?uid=eq.${user.id}&idempotency_key=eq.${encodeURIComponent(idempotencyKey)}&select=id,status,checkout_url,instructions&limit=1`,
+          "GET",
+        ))?.[0];
+        if (existing?.id) {
+          return ok({
+            paymentId: existing.id,
+            checkoutUrl: existing.checkout_url || "",
+            instructions: existing.instructions || "",
+            status: existing.status || "PENDING",
+            reused: true,
+          });
+        }
+      }
+      throw err;
+    }
     if (!payment?.id) return fail(500, "Paiement impossible.");
 
     try {

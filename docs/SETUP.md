@@ -148,6 +148,12 @@ invalide les jetons refusés par FCM et journalise dans `push_attempts` / `ops_a
 
 ## 6. SasPay
 
+> Détail des flux, de l'idempotence et des contrôles : **`PAIEMENT.md`**.
+> Secrets à poser : `SASPAY_API_KEY`, `SASPAY_WEBHOOK_SECRET`, `PORTAL_ORIGIN` (origine
+> exacte de l'espace web professionnel). Les packs numériques ne sont vendus que par
+> l'espace web (`create-portal-payment`) : l'application mobile ne les propose plus.
+
+
 1. Compte marchand SasPay → clé `sk_test_...` (sandbox) puis `sk_live_...`.
 2. Webhook : URL `https://<projet>.supabase.co/functions/v1/saspay-webhook`, événements
    `payment.success`, `payment.failed`, `payment.cancelled`, `payment.expired`.

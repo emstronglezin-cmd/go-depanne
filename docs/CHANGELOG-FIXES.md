@@ -5,6 +5,74 @@ sur un téléphone réel, et les points de vigilance pour la mise en production.
 
 ---
 
+## Lot 4 — SasPay idempotent, montants serveur, fin des achats mobiles (26/11/2026)
+
+### Corrigé
+
+**1. Webhook sans idempotence.** Un événement SasPay rejoué (le prestataire réessaie
+souvent) pouvait retraiter un paiement : aucune trace des événements reçus. Nouvelle table
+`saspay_events` avec index unique `event_key = '<type>:<transaction>'` : un rejeu est
+détecté, journalisé et ignoré. Chaque événement (appliqué, ignoré, en échec) est conservé
+et les échecs créent une alerte dans `ops_alerts`.
+
+**2. Vérification réelle du montant.** La RPC `apply_payment_success` acceptait tout
+montant supérieur ou égal au montant demandé, et les fonctions Edge faisaient de même
+(`seen >= payment.amount`). Désormais le montant doit être **strictement égal**, il est
+relu chez SasPay (jamais dans la charge utile du webhook), et il est enregistré dans
+`payments.provider_amount` pour l'audit.
+
+**3. Double encaissement impossible.** `apply_payment_success` verrouille le paiement
+(`for update`), refuse une mission déjà `paid`/`cash`, refuse une transaction SasPay déjà
+rattachée à un autre paiement, et un déclencheur empêche un paiement `SUCCESS` de revenir
+à un autre état.
+
+**4. Idempotence à la création.** Deux clics simultanés avec la même `idempotencyKey`
+provoquaient une erreur 409 sèche. La fonction renvoie maintenant le paiement déjà créé.
+
+**5. Achats mobiles retirés.** Suppression des boutons « Activer Premium » et
+« Activer la mise en avant », du code d'achat associé et de l'import `url_launcher` devenu
+inutile. Les packs numériques sont vendus **uniquement** depuis l'espace web
+professionnel. Côté serveur : `create-saspay-payment` refuse `subscription`/`boost`, un
+déclencheur impose `source = 'web_portal'`, et les paiements de packs encore en attente
+créés depuis le mobile ont été clos.
+
+**6. Fonction dédiée au portail.** Nouvelle `create-portal-payment` : session requise,
+origine en liste blanche exacte (`PORTAL_ORIGIN`, plus de test permissif sur
+`*.vercel.app`), montant et durée lus dans `settings`, un seul pack en attente par type,
+paiement créé avec `source = 'web_portal'` imposée par le serveur.
+
+**7. Fuite de domaine corrigée.** `isAllowedWebPortal` acceptait toute origine
+`https://go-depanne-espace….vercel.app` : un sous-domaine voisin pouvait initier des
+paiements marqués « portail ». Remplacé par une liste blanche exacte.
+
+### Validé en production
+
+Migration `saspay_idempotent` appliquée : table `saspay_events` (RLS active, index unique),
+4 colonnes d'audit sur `payments`, 2 déclencheurs (état + source numérique), RPC
+`apply_payment_success` remplacée. Aucun paiement en base au moment de l'application
+(`payments` = 0 ligne) : aucune donnée à reprendre, aucune régression possible.
+
+### À valider avec le prestataire
+
+1. Rejouer deux fois le même webhook de test : une seule écriture comptable attendue.
+2. Payer un montant modifié dans la page SasPay : refus attendu (409) et alerte
+   `ops_alerts`.
+3. Depuis l'espace web pro : Premium puis mise en avant, avec `source = web_portal`.
+4. Depuis l'application : aucune trace d'achat possible (bouton absent **et** appel
+   serveur refusé).
+
+### Points de vigilance
+
+- `PORTAL_ORIGIN` doit contenir l'origine exacte du portail en production.
+- L'espace web pro doit appeler `create-portal-payment` (et non plus
+  `create-saspay-payment`) pour les packs : l'ancien chemin est désormais refusé.
+- Le retrait des achats mobiles est une **suppression de fonctionnalité assumée** :
+  elle est signalée ici et dans `PAIEMENT.md`.
+- pgTap (`supabase/tests/03_saspay_idempotent_test.sql`) n'est pas exécutable dans
+  l'environnement de développement : à lancer en préproduction avant la mise en service.
+
+---
+
 ## Lot 3 — Notifications push réelles (26/11/2026)
 
 ### Corrigé
