@@ -235,7 +235,7 @@ jobs:
           name: Go Dépanne 1.4.0
           fail_on_unmatched_files: true
           body: |
-            Installez **Go-Depanne.apk** (pas le fichier zip des artefacts).
+            Installez **Go-Depanne.apk** : un seul fichier, 32 et 64 bits, à télécharger directement (ignorer l'archive zip du run, qui n'est qu'un artefact technique).
 
             Si le téléphone dit que le package n’est pas à jour, désinstallez l’ancienne Go Dépanne, puis installez celle-ci. L’ancienne signature ne peut pas être mise à jour.
 

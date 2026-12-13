@@ -1,16 +1,29 @@
 name: APK de test
 
+# Produit UN SEUL fichier APK, signé avec la clé de release, publié comme pièce
+# jointe d'une release GitHub : le téléphone le télécharge directement, sans
+# passer par un zip d'artefact.
+#
+# - un seul fichier pour les deux architectures (arm 32 bits + arm64) ;
+# - signé avec la même clé que la production : il s'installe par-dessus
+#   l'application déjà présente, sans désinstallation ;
+# - Firebase est utilisé si le secret est présent (notifications actives),
+#   sinon l'APK est construit sans push et le journal le dit clairement.
 on:
   workflow_dispatch:
   push:
     branches: [apk-test]
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: apk-test
+  cancel-in-progress: true
 
 jobs:
   apk:
-    name: APK de test signé
+    name: APK de test (fichier unique)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -39,21 +52,32 @@ jobs:
       - name: Tests
         run: flutter test
 
-      - name: Compilation APK de démonstration
+      - name: Vérifier les secrets de build
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          # APK de test : mode développement assumé (magasin local de démonstration).
-          # Ne jamais publier cet artefact sur un store.
-          flutter build apk --debug --dart-define=APP_ENV=development
-          mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-debug.apk dist/Go-Depanne-demo.apk
+          set -euo pipefail
+          [ -n "${SUPABASE_URL}" ] || { echo "::error::SUPABASE_URL manquant : l'APK afficherait l'écran d'indisponibilité."; exit 1; }
+          [ -n "${SUPABASE_PUBLISHABLE_KEY}" ] || { echo "::error::SUPABASE_PUBLISHABLE_KEY manquant."; exit 1; }
 
-      - name: Déposer l'APK de démonstration
-        uses: actions/upload-artifact@v4
-        with:
-          name: go-depanne-demo
-          path: dist/Go-Depanne-demo.apk
-          if-no-files-found: error
-          retention-days: 7
+      - name: Firebase (facultatif pour un APK de test)
+        id: firebase
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GOOGLE_SERVICES_JSON_BASE64}" ]; then
+            echo "::notice title=APK sans push::GOOGLE_SERVICES_JSON_BASE64 absent : cet APK de test n'aura pas les notifications push. Tout le reste (comptes, missions, carte, paiement d'intervention) fonctionne."
+            echo "pousse=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          umask 077
+          printf '%s' "${GOOGLE_SERVICES_JSON_BASE64}" | base64 -d > "${RUNNER_TEMP}/google-services.json"
+          python3 scripts/verify-google-services.py \
+            "${RUNNER_TEMP}/google-services.json" --package com.godepanne.app
+          cp "${RUNNER_TEMP}/google-services.json" android/app/google-services.json
+          echo "pousse=true" >> "$GITHUB_OUTPUT"
 
       - name: Signature
         env:
@@ -64,7 +88,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${KEYSTORE_B64}" ] || [ -z "${STORE_PASS}" ] || [ -z "${KEY_PASS}" ]; then
-            echo "Secret de signature manquant. Aucune clé jetable ne sera créée."
+            echo "::error::Secret de signature manquant. Aucune clé jetable ne sera créée."
             exit 1
           fi
           echo "${KEYSTORE_B64}" | base64 -d > android/app/upload-keystore.jks
@@ -76,37 +100,61 @@ jobs:
           EOF
           printf 'MAPS_API_KEY=%s\n' "${MAPS_API_KEY}" >> android/local.properties
 
-      - name: Vérifier la configuration Supabase
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-        run: |
-          set -euo pipefail
-          # Un APK APP_ENV=production sans Supabase afficherait l'écran d'indisponibilité.
-          [ -n "${SUPABASE_URL}" ] || { echo "SUPABASE_URL manquant."; exit 1; }
-          [ -n "${SUPABASE_PUBLISHABLE_KEY}" ] || { echo "SUPABASE_PUBLISHABLE_KEY manquant."; exit 1; }
-
-      - name: Construire l'APK de test
+      - name: Construire l'APK (un seul fichier)
         env:
           MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           set -euo pipefail
+          # Pas de --split-per-abi : un seul APK, lisible et installable
+          # partout. versionCode dérivé du run : toujours croissant, donc la
+          # mise à jour s'installe par-dessus la version déjà présente.
+          VERSION_CODE=$((2000000 + GITHUB_RUN_NUMBER))
           flutter build apk --release --flavor production \
             --target-platform android-arm,android-arm64 \
+            --build-number "$VERSION_CODE" \
             --dart-define=APP_ENV=production \
             --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY}" \
             --dart-define=MAPS_API_KEY="${MAPS_API_KEY}"
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-production-release.apk dist/Go-Depanne-test.apk
-          ls -lh dist
+          ls -l dist
+          echo "Taille : $(( $(stat -c%s dist/Go-Depanne-test.apk) / 1024 / 1024 )) Mo"
 
-      - name: Déposer l'APK
-        uses: actions/upload-artifact@v4
+      - name: Vérifier l'APK
+        run: |
+          set -euo pipefail
+          test -f dist/Go-Depanne-test.apk || { echo "::error::APK absent."; exit 1; }
+          # Un seul fichier dans dist/ : le zip d'artefact ne contiendra rien d'autre.
+          test "$(find dist -type f | wc -l)" -eq 1 || { echo "::error::plusieurs fichiers dans dist/."; exit 1; }
+          if [ "${{ steps.firebase.outputs.pousse }}" = "true" ]; then
+            scripts/verify-apk-firebase.sh dist/Go-Depanne-test.apk com.godepanne.app missions
+          else
+            echo "Contrôle Firebase ignoré : APK de test sans push (secret absent)."
+          fi
+
+      - name: Nettoyer le fichier Firebase
+        if: always()
+        run: rm -f android/app/google-services.json "${RUNNER_TEMP}/google-services.json"
+
+      - name: Publier l'APK (téléchargement direct, sans zip)
+        uses: softprops/action-gh-release@v2
         with:
-          name: go-depanne-test-apk
-          path: dist/Go-Depanne-test.apk
-          if-no-files-found: error
-          retention-days: 14
+          tag_name: test-${{ github.run_number }}
+          name: Go Dépanne — APK de test ${{ github.run_number }}
+          fail_on_unmatched_files: true
+          body: |
+            **Un seul fichier : `Go-Depanne-test.apk`.** Téléchargez-le directement
+            ci-dessous, il n'y a ni zip ni seconde pièce jointe à choisir.
+
+            - Signé avec la même clé que la version publiée : il s'installe **par-dessus**
+              l'application déjà présente, sans désinstallation.
+            - Fonctionne sur les téléphones 32 bits comme 64 bits.
+            - Backend de production (vraies données), version ${{ github.sha }}.
+            ${{ steps.firebase.outputs.pousse == 'true' && '- Notifications push : activées.' || '- Notifications push : **désactivées** (configuration Firebase absente de la CI).' }}
+
+            Si Android refuse l'installation pour une histoire de signature, désinstallez
+            une fois l'ancienne Go Dépanne puis réinstallez.
+          files: dist/Go-Depanne-test.apk
