@@ -92,7 +92,9 @@ Restreignez la clé Android au paquet `com.godepanne.app` et la clé iOS au bund
 
 Le workflow **APK** se lance **manuellement** (onglet Actions → APK → Run workflow), puis publie les fichiers sur [les releases](https://github.com/emstronglezin-cmd/go-depanne/releases). Téléchargez `Go-Depanne.apk`, pas le zip des artefacts.
 
-Il exige `GOOGLE_SERVICES_JSON_BASE64`, `MAPS_API_KEY` et les secrets de signature : un APK de production sans Firebase ne recevrait aucune notification, il n’est donc plus produit. Le workflow **APK de test** (`apk-test.yml`) construit un APK de démonstration sans Firebase, pour les essais hors production.
+Il exige `GOOGLE_SERVICES_JSON_BASE64`, `MAPS_API_KEY` et les secrets de signature : un APK de production sans Firebase ne recevrait aucune notification, il n’est donc plus produit.
+
+Pour **tester sur un téléphone**, utilisez le workflow **APK de test** (`apk-test.yml`) : il produit **un seul fichier `Go-Depanne-test.apk`** (32 et 64 bits dans le même fichier), signé avec la même clé, publié comme unique pièce jointe d’une release `test-<numéro de run>`. Le lien de téléchargement direct se trouve dans la release, et le fichier s’installe par-dessus l’application déjà présente. Il n’y a plus de dossier zip d’artefacts à ouvrir.
 
 Si le téléphone dit que le package n’est pas à jour, désinstallez l’ancienne Go Dépanne une fois, puis installez cette version. Le `versionCode` vaut `1 000 000 + numéro de run` : toujours croissant. La signature ne change plus d’un build à l’autre.
 
