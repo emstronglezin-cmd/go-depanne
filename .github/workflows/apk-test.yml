@@ -139,6 +139,17 @@ jobs:
         if: always()
         run: rm -f android/app/google-services.json "${RUNNER_TEMP}/google-services.json"
 
+      - name: Déposer l'artefact du run
+        uses: actions/upload-artifact@v4
+        with:
+          # Visible dans l'onglet du run. GitHub sert toujours les artefacts
+          # sous forme d'archive : pour un téléchargement direct du .apk sans
+          # zip, utiliser la release publiée à l'étape suivante.
+          name: Go-Depanne-test-apk
+          path: dist/Go-Depanne-test.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Publier l'APK (téléchargement direct, sans zip)
         uses: softprops/action-gh-release@v2
         with:
@@ -148,6 +159,9 @@ jobs:
           body: |
             **Un seul fichier : `Go-Depanne-test.apk`.** Téléchargez-le directement
             ci-dessous, il n'y a ni zip ni seconde pièce jointe à choisir.
+
+            Le même APK est aussi visible dans l'onglet du run (section *Artifacts*),
+            mais GitHub le sert alors dans une archive zip.
 
             - Signé avec la même clé que la version publiée : il s'installe **par-dessus**
               l'application déjà présente, sans désinstallation.
