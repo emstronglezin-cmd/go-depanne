@@ -7,9 +7,15 @@ Ce qui doit être regardé, à quelle fréquence, et ce qu'il faut faire.
 | Workflow | Déclencheur | Rôle |
 |---|---|---|
 | `ci.yml` | chaque *pull request* et chaque poussée sur `main` | `flutter pub get`, `flutter analyze --no-fatal-infos`, `flutter test`, contrôle des secrets versionnés et des adresses de production en dur. Aucun secret n'y est injecté : le code doit compiler sans Firebase, sans clé Maps et sans Supabase. |
-| `apk.yml` | **manuel** | build Android signé de production + APK de préproduction, publication d'une release GitHub. |
-| `apk-test.yml` | à la demande | APK de démonstration et APK « test » de production, sans release. |
-| `ios.yml` | **manuel** | archive iOS signée et envoi TestFlight. |
+| `apk.yml` | **manuel** | build Android signé de production (Firebase obligatoire, vérifié dans l'APK) + APK de préproduction, publication d'une release GitHub. |
+| `apk-test.yml` | **manuel** ou poussée sur `apk-test` | **un seul APK de test** (`Go-Depanne-test.apk`, 32 et 64 bits, même clé de signature), publié en release `test-<n>` et comme artefact du run. C'est celui à installer sur un téléphone. |
+
+Les workflows `ios.yml` (archive TestFlight) et `backend-smoke.yml` (tests sur une
+préproduction Supabase) ont été retirés le 14/12/2026 faute de secrets pour les faire
+tourner : aucun secret de signature iOS, aucun projet Supabase de préproduction. Ils
+restent récupérables dans l'historique Git (`git show <commit>:<fichier>`), et les scripts
+`scripts/verify-apns-entitlement*.sh` sont conservés pour le jour où un Mac de build muni
+d'un compte Apple Developer sera disponible.
 
 **Protection de `main` à activer dans GitHub** (réglage du dépôt, pas de fichier) :
 *Require a pull request before merging*, *Require status checks to pass* → cocher le job

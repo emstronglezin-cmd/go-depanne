@@ -105,9 +105,8 @@ dans une migration versionnée : voir §7.
 | `GOOGLE_SERVICES_JSON_BASE64` | `apk.yml` (**obligatoire**) | `google-services.json` encodé (voir §5) |
 | `STAGING_GOOGLE_SERVICES_JSON_BASE64` | `apk.yml` (facultatif) | Firebase **distinct** pour `com.godepanne.app.staging` |
 | `GOOGLE_SERVICE_INFO_PLIST_BASE64` | `ios.yml` (**obligatoire** pour TestFlight) | `GoogleService-Info.plist` encodé |
-| `STAGING_SUPABASE_URL`, `STAGING_SUPABASE_PUBLISHABLE_KEY` | `apk.yml`, `backend-smoke.yml` | projet de préproduction |
-| `STAGING_TEST_EMAIL`, `STAGING_TEST_PASSWORD`, `STAGING_TEST_OTHER_EMAIL`, `STAGING_TEST_OTHER_PASSWORD` | `backend-smoke.yml` | deux comptes de test réels sur la préproduction |
-| `IOS_TEAM_ID` | `ios.yml` | Team ID Apple |
+| `STAGING_SUPABASE_URL`, `STAGING_SUPABASE_PUBLISHABLE_KEY` | `apk.yml` | projet de préproduction (facultatif) |
+| `IOS_TEAM_ID` | *(workflow iOS retiré le 14/12/2026)* | Team ID Apple |
 | `IOS_DISTRIBUTION_CERT_P12_BASE64` | `ios.yml` | certificat Apple Distribution |
 | `IOS_DISTRIBUTION_CERT_PASSWORD` | `ios.yml` | mot de passe du `.p12` |
 | `IOS_PROVISIONING_PROFILE_BASE64` | `ios.yml` | profil App Store |

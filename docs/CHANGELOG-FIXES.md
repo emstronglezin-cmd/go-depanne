@@ -118,6 +118,19 @@ non probant.
 - Secrets GitHub **`STAGING_*` absents** : le workflow `backend-smoke` s'arrête proprement
   (message explicite, aucun repli sur la production) et l'APK staging n'est pas construit.
 
+### 14/12/2026 — APK de test en un fichier + ménage des workflows
+
+- `apk-test.yml` : **un seul APK** (`Go-Depanne-test.apk`, 32 + 64 bits, même clé de
+  signature que la production), publié à la fois comme pièce jointe de la release
+  `test-<n>` (téléchargement direct, sans zip) **et** comme artefact du run (le fichier
+  n'apparaissait pas dans l'onglet du run auparavant).
+- Workflows supprimés : `ios.yml` (aucun secret de signature iOS, dépendances SPM
+  bloquées sans Xcode 26 installé) et `backend-smoke.yml` (aucun projet Supabase de
+  préproduction, secrets `STAGING_*` absents). Les scripts de vérification APNs restent
+  dans `scripts/`.
+- Historique nettoyé : 42 runs supprimés, seuls les 2 derniers de chaque workflow conservé
+  subsistent. Les workflows supprimés restent récupérables dans l'historique Git.
+
 ### Reste à valider sur un téléphone
 
 Réception d'une notification app **fermée**, **en arrière-plan** et **ouverte** (Android

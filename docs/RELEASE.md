@@ -36,6 +36,13 @@ Aucun de ces fichiers n'est commité : `google-services.json`,
 
 ## Android
 
+### Build de test sur téléphone
+
+Workflow **APK de test** (`apk-test.yml`, manuel ou poussée sur `apk-test`) → release
+`test-<n>` avec **un seul fichier** `Go-Depanne-test.apk` (32 et 64 bits, même clé de
+signature que la production) + le même fichier en artefact du run. Pas de zip à ouvrir,
+pas de désinstallation nécessaire.
+
 ### Version
 
 `pubspec.yaml` → `version: X.Y.Z+CODE`. La CI remplace le `versionCode` par
