@@ -131,6 +131,32 @@ non probant.
 - Historique nettoyé : 42 runs supprimés, seuls les 2 derniers de chaque workflow conservé
   subsistent. Les workflows supprimés restent récupérables dans l'historique Git.
 
+### 26/11/2026 — Mode maintenance + durcissement sécurité
+
+**Fonctionnalité.** Carte « Mode maintenance » dans le tableau de bord admin : activation,
+message libre (280 caractères), état courant et horodatage. Les clients et techniciens
+voient un écran de maintenance (déconnexion possible) ; l'administration garde l'accès
+complet ; la sortie de maintenance est instantanée (flux temps réel `app_settings`).
+
+**Sécurité — défense en profondeur, tout côté serveur** (`maintenance_mode`) :
+- `app_settings` : ligne unique `app`, RLS lecture pour tous les authentifiés,
+  **aucune écriture directe** (ni politique RLS d'écriture, ni droits `update/insert/delete`) ;
+- unique point d'entrée `set_maintenance()` (SECURITY DEFINER) qui exige
+  `is_admin()` **et** une session `aal2` — le claim `aal` du JWT est vérifié dans
+  Postgres, pas seulement dans l'interface (faille classique des audits : MFA
+  vérifiée côté client uniquement, un jeton `aal1` volé passait) ;
+- chaque changement inscrit dans `admin_actions` (journal immuable) : acteur,
+  e-mail, action `maintenance_on`/`maintenance_off`, message ;
+- déclencheur : suppression interdite, toute autre ligne interdite.
+
+**Côté application.** `ensureAdminMfa` (enrôlement TOTP) est proposé avant toute
+modification — l'interface ne peut pas contourner le refus serveur. 4 tests unitaires
+ajoutés (`AppSettings`), total 45 tests verts, `flutter analyze` sans reproche.
+
+**À activer dans le tableau de bord Supabase** (non pilotable par l'API du connecteur) :
+*Authentication → Policies* → « Leaked password protection » et longueur minimale 8
+(le formulaire d'inscription impose déjà 8 caractères côté application).
+
 ### Reste à valider sur un téléphone
 
 Réception d'une notification app **fermée**, **en arrière-plan** et **ouverte** (Android

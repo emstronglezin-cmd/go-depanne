@@ -6,6 +6,7 @@ import '../core/app_exception.dart';
 import '../core/backend_gate.dart';
 import '../core/local_backend_scope.dart';
 import '../models/app_user.dart';
+import '../models/app_settings.dart';
 import '../models/financial_models.dart';
 import '../models/mission.dart';
 import '../models/monetization_settings.dart';
@@ -194,6 +195,41 @@ class AdminService {
       if (items.length > 80) return items.sublist(0, 80);
       return items;
     });
+  }
+
+  /// Réglages globaux (mode maintenance). Flux public : tous les comptes
+  /// authentifiés lisent la ligne ; seule l'administration la modifie, via
+  /// [setMaintenance]. Hors serveur (démo locale), la maintenance n'existe pas.
+  Stream<AppSettings> watchAppSettings() {
+    if (_local) return const Stream<AppSettings>.empty();
+    return _db
+        .from('app_settings')
+        .stream(primaryKey: ['id'])
+        .eq('id', 'app')
+        .map((rows) => rows.isEmpty
+            ? const AppSettings()
+            : AppSettings.fromRow(Map<String, dynamic>.from(rows.first)));
+  }
+
+  /// Active ou désactive le mode maintenance.
+  ///
+  /// Le serveur ([`set_maintenance`](SECURITY DEFINER)) refuse la demande si
+  /// l'appelant n'est pas administrateur ou si sa session n'a pas franchi la
+  /// double authentification (`aal2`). L'interface appelle donc toujours
+  /// `ensureAdminMfa` avant, pour proposer l'enrôlement au lieu d'une erreur.
+  Future<void> setMaintenance({
+    required bool enabled,
+    required String message,
+  }) async {
+    if (_local) throw AppException(BackendGate.userMessage);
+    try {
+      await _db.rpc('set_maintenance', params: {
+        'p_enabled': enabled,
+        'p_message': message,
+      });
+    } on PostgrestException catch (e) {
+      throw AppException(e.message);
+    }
   }
 
   Future<void> saveSettings(MonetizationSettings settings) async {

@@ -13,10 +13,14 @@ import 'features/missions/mission_flow.dart';
 import 'features/settings/backend_unavailable_page.dart';
 import 'features/settings/location_lifecycle_guard.dart';
 import 'features/settings/legal_page.dart';
+import 'features/settings/maintenance_page.dart';
 import 'features/technician/technician_space.dart';
 import 'models/app_notice.dart';
+import 'models/app_settings.dart';
+import 'models/app_user.dart';
 import 'models/monetization_settings.dart';
 import 'providers/auth_provider.dart';
+import 'services/admin_service.dart';
 import 'services/notification_service.dart';
 import 'services/technician_service.dart';
 import 'shared/widgets/kit.dart';
@@ -171,7 +175,7 @@ class SessionGate extends StatelessWidget {
         );
       });
     }
-    return StreamBuilder<MonetizationSettings>(
+    Widget home = StreamBuilder<MonetizationSettings>(
       stream: context.read<TechnicianService>().watchSettings(),
       initialData: const MonetizationSettings(),
       builder: (context, snapshot) {
@@ -182,6 +186,40 @@ class SessionGate extends StatelessWidget {
         if (user.isAdmin) return const AdminShell();
         if (user.isTechnician) return const TechnicianShell();
         return const ClientShell();
+      },
+    );
+    // L'administration traverse la maintenance ; tous les autres comptes
+    // voient l'écran d'information tant que le mode est actif.
+    if (!user.isAdmin) {
+      home = MaintenanceGate(user: user, child: home);
+    }
+    return home;
+  }
+}
+
+/// Affiche l'écran de maintenance aux comptes non-admin tant que le mode est
+/// actif. Ce n'est pas une frontière de sécurité (les règles RLS du serveur le
+/// restent) : un écran d'information alimenté par le flux `app_settings`, qui
+/// disparaît dès que l'administration désactive le mode.
+class MaintenanceGate extends StatelessWidget {
+  const MaintenanceGate({super.key, required this.user, required this.child});
+
+  final AppUser user;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<AppSettings>(
+      stream: LocalBackendScope.isInstalled
+          ? const Stream<AppSettings>.empty()
+          : context.read<AdminService>().watchAppSettings(),
+      initialData: AppSettings.off,
+      builder: (context, snapshot) {
+        final settings = snapshot.data ?? AppSettings.off;
+        if (settings.maintenanceEnabled) {
+          return MaintenancePage(message: settings.maintenanceMessage);
+        }
+        return child;
       },
     );
   }

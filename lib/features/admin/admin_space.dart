@@ -8,6 +8,7 @@ import '../../core/catalog.dart';
 import '../../core/formatters.dart';
 import '../../core/money.dart';
 import '../../models/app_user.dart';
+import '../../models/app_settings.dart';
 import '../../models/financial_models.dart';
 import '../../models/monetization_settings.dart';
 import '../../models/technician_profile.dart';
@@ -130,8 +131,165 @@ class AdminDashboardPage extends StatelessWidget {
               );
             },
           ),
+          const SizedBox(height: 16),
+          const _MaintenanceCard(),
         ],
       ),
+    );
+  }
+}
+
+/// Carte « Mode maintenance » : état courant, message libre et activation.
+///
+/// Toute modification exige la double authentification (`ensureAdminMfa`) :
+/// le serveur la refuse sinon. Chaque changement est inscrit au journal
+/// immuable `admin_actions` côté base.
+class _MaintenanceCard extends StatefulWidget {
+  const _MaintenanceCard();
+
+  @override
+  State<_MaintenanceCard> createState() => _MaintenanceCardState();
+}
+
+class _MaintenanceCardState extends State<_MaintenanceCard> {
+  final _message = TextEditingController();
+  bool _touched = false;
+
+  @override
+  void dispose() {
+    _message.dispose();
+    super.dispose();
+  }
+
+  String _horodatage(DateTime utc) {
+    final t = utc.toLocal();
+    String deux(int n) => n.toString().padLeft(2, '0');
+    return '${deux(t.day)}/${deux(t.month)}/${t.year} '
+        '${deux(t.hour)}:${deux(t.minute)}';
+  }
+
+  Future<void> _apply(bool enable) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(enable
+            ? 'Activer la maintenance ?'
+            : 'Désactiver la maintenance ?'),
+        content: Text(enable
+            ? 'Tous les clients et techniciens verront un écran de maintenance dès la validation. L\'administration garde l\'accès complet.'
+            : 'L\'application redevient utilisable normalement par tout le monde.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(enable ? 'Activer' : 'Désactiver'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    // Action sensible : le serveur exige une session de niveau aal2. On propose
+    // l'enrôlement au lieu d'afficher une erreur sèche.
+    if (!await ensureAdminMfa(context)) return;
+    if (!mounted) return;
+    try {
+      await context.read<AdminService>().setMaintenance(
+            enabled: enable,
+            message: _message.text.trim(),
+          );
+      if (mounted) {
+        showNotice(context,
+            enable ? 'Maintenance activée.' : 'Maintenance désactivée.');
+      }
+    } catch (e) {
+      if (mounted) showNotice(context, '$e', error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final admin = context.read<AdminService>();
+    return StreamBuilder<AppSettings>(
+      stream: admin.watchAppSettings(),
+      initialData: AppSettings.off,
+      builder: (context, snapshot) {
+        final s = snapshot.data ?? AppSettings.off;
+        if (!_touched && _message.text != s.maintenanceMessage) {
+          _message.text = s.maintenanceMessage;
+        }
+        return SoftCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    s.maintenanceEnabled
+                        ? Icons.report_rounded
+                        : Icons.check_circle_outline_rounded,
+                    size: 20,
+                    color: s.maintenanceEnabled
+                        ? AppColors.danger
+                        : AppColors.forest,
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Mode maintenance',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  ),
+                  const Spacer(),
+                  Text(
+                    s.maintenanceEnabled ? 'Actif' : 'Inactif',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: s.maintenanceEnabled
+                          ? AppColors.danger
+                          : AppColors.forest,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                s.maintenanceEnabled
+                    ? 'Clients et techniciens voient un écran de maintenance. L\'administration garde l\'accès complet.'
+                    : 'L\'application fonctionne normalement. Activez pour bloquer l\'accès pendant une intervention.',
+                style: const TextStyle(color: AppColors.muted, height: 1.35),
+              ),
+              if (s.updatedAt != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Dernière modification : ${_horodatage(s.updatedAt!)}',
+                  style: const TextStyle(
+                      color: AppColors.muted, fontStyle: FontStyle.italic),
+                ),
+              ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: _message,
+                onChanged: (_) => _touched = true,
+                maxLength: 280,
+                decoration: const InputDecoration(
+                  labelText: 'Message affiché aux utilisateurs',
+                  hintText: 'Ex. : Intervention serveur, retour vers 18 h.',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              PrimaryButton(
+                label: s.maintenanceEnabled
+                    ? 'Désactiver la maintenance'
+                    : 'Activer la maintenance',
+                secondary: !s.maintenanceEnabled,
+                onPressed: () => _apply(!s.maintenanceEnabled),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
